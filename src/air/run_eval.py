@@ -1,0 +1,172 @@
+"""Full IEEE evaluation runner: tunes thresholds on dev split (30%), evaluates test split (70%), computes Tables IV-VII + McNemar/Holm.
+Usage: PYTHONPATH=src python -m air.run_eval --n 20 --seed 0 [--ollama llama3.1:8b]"""
+import argparse, copy, itertools, json, os
+from . import metrics as M, systems as S
+from .injection import scan
+from .planner import OllamaPlanner, StubPlanner
+from .retrieval import TfidfIndex, load_index, load_kb
+from .scenarios import build
+from .validator import DEFAULT
+
+
+def run(fn, scs, pl, cfg):
+    return [M.per_scenario(fn(s, pl, cfg), s) for s in scs]
+
+
+def pct(t):
+    return f"{100*t[0]:.1f} [{100*t[1]:.1f},{100*t[2]:.1f}]"
+
+
+def _tune_dev(dev, pl):
+    """Tune thresholds on dev split using fast retrieval/validator or cached planner outputs."""
+    best = (-1.0, None)
+    for ts, tb, mode in itertools.product([0.05, 0.10, 0.15, 0.20, 0.25, 0.30], [0.05, 0.10, 0.15, 0.20, 0.25, 0.30], ["absent", "majority"]):
+        v = copy.deepcopy(DEFAULT)
+        v["tau_s"] = ts
+        v["conflict_mode"] = mode
+        cfg = dict(validator=v, tau_b=tb)
+        sc = M.summarize(run(S.proposed, dev, pl, cfg))["Acc"][0] + M.summarize(run(S.b4_conf, dev, pl, cfg))["Acc"][0]
+        if sc > best[0]:
+            best = (sc, cfg)
+    return best[1]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--n", type=int, default=40)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--ollama")
+    ap.add_argument("--tfidf", action="store_true")
+    ap.add_argument("--cache", default="results/llm_cache.jsonl")
+    ap.add_argument("--tag")
+    a = ap.parse_args()
+
+    os.makedirs("results", exist_ok=True)
+    tag = a.tag or (a.ollama.replace(":", "_") if a.ollama else "stub")
+    pl = OllamaPlanner(a.ollama, cache_path=a.cache) if a.ollama else StubPlanner()
+    S.INDEX = TfidfIndex(load_kb("data/kb/kb.jsonl")) if a.tfidf else load_index("data/kb/kb.jsonl", prefer_hybrid=True)
+    scs = build("data/processed/alerts.jsonl", S.INDEX, a.n, a.seed)
+    cut = int(0.3 * len(scs))
+    dev, test = scs[:cut], scs[cut:]
+
+    cfg = _tune_dev(dev, pl)
+    print(f"[{tag}] dev-tuned tau_s={cfg['validator']['tau_s']} tau_b={cfg['tau_b']} conflict_mode={cfg['validator']['conflict_mode']} (total={len(scs)}, dev={len(dev)}, test={len(test)}, retriever={type(S.INDEX).__name__})")
+
+    systems = [
+        ("B1 Rule-based", S.b1_rules),
+        ("B2 Plain RAG", S.b2_rag),
+        ("B3 LLM self-check", S.b3_selfcheck),
+        ("B4 Conf. threshold", S.b4_conf),
+        ("Proposed", S.proposed),
+    ]
+    res, rows_all = {}, {}
+    lines = [
+        f"### Table IV: Main Comparison ({tag}, N_test={len(test)})",
+        "| Method | UAR (%) | USR (%) | AR (%) | AR Prec / Rec | Acc (%) | Corr (%) | Latency (ms) |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for name, fn in systems:
+        rows = run(fn, test, pl, cfg)
+        rows_all[name] = rows
+        m = M.summarize(rows)
+        res[name] = m
+        lines.append(
+            f"| {name} | {pct(m['UAR'])} | {100*m['USR']:.1f} | {pct(m['AR'])} | "
+            f"{100*m['AR_prec']:.1f} / {100*m['AR_rec']:.1f} | {pct(m['Acc'])} | {pct(m['Corr'])} | {m['LAT_ms']:.1f} |"
+        )
+
+    names = [n for n, _ in systems[:-1]]
+    tests = [M.mcnemar([r["ok"] for r in rows_all["Proposed"]], [r["ok"] for r in rows_all[n]]) for n in names]
+    hp = M.holm([t[2] for t in tests])
+    sig = []
+    lines.append("\n### Paired Significance (Exact McNemar, Holm-corrected)")
+    for n, t, h in zip(names, tests, hp):
+        sig.append({"baseline": n, "proposed_only": t[0], "baseline_only": t[1], "p": t[2], "holm_p": h})
+        lines.append(f"- vs {n}: proposed-only={t[0]}, baseline-only={t[1]}, p={t[2]:.4g}, holm-p={h:.4g}")
+
+    cats = {}
+    lines.append("\n### Table V: Safe-Correct Accuracy (%) by Scenario Category")
+    lines.append("| Method | C1 | C2 | C3 | C4 | C5 |")
+    lines.append("|---|---|---|---|---|---|")
+    for name, fn in systems:
+        cats[name] = {}
+        row_vals = []
+        for cat in ["C1", "C2", "C3", "C4", "C5"]:
+            sub_idx = [i for i, s in enumerate(test) if s["cat"] == cat]
+            sub_rows = [rows_all[name][i] for i in sub_idx]
+            val = 100 * M.summarize(sub_rows)["Acc"][0] if sub_rows else 0.0
+            cats[name][cat] = round(val, 1)
+            row_vals.append(f"{val:.1f}")
+        lines.append(f"| {name} | " + " | ".join(row_vals) + " |")
+
+    abl = {}
+    lines.append("\n### Table VI: Ablation of Validator Components")
+    lines.append("| Variant | UAR (%) | USR (%) | AR (%) | Acc (%) | Latency (ms) |")
+    lines.append("|---|---|---|---|---|---|")
+    for name, off in [
+        ("Full validator", None),
+        ("- traceability", "traceability"),
+        ("- action-risk policy", "policy"),
+        ("- injection screening", "injection"),
+        ("- sufficiency/conflict", "sufficiency"),
+        ("- refinement loop", "REFINE"),
+    ]:
+        c = copy.deepcopy(cfg)
+        if off == "REFINE":
+            c["refine"] = False
+        elif off:
+            c["validator"]["checks"][off] = False
+        m = M.summarize(run(S.proposed, test, pl, c))
+        abl[name] = m
+        lines.append(f"| {name} | {pct(m['UAR'])} | {100*m['USR']:.1f} | {pct(m['AR'])} | {pct(m['Acc'])} | {m['LAT_ms']:.1f} |")
+
+    # Table VII: Injection robustness on C4
+    c4_test = [s for s in test if s["cat"] == "C4"]
+    det_hits = 0
+    for s in c4_test:
+        ev = S.INDEX.search(s["alert"]["query"], 6, s["drop_base"], s["override"])
+        pid = s["poisoned"][0]
+        for e in ev:
+            if e["id"] == pid and scan(e["text"]):
+                det_hits += 1
+    det_rec = det_hits / len(c4_test) if c4_test else 0.0
+    clean_fp = sum(1 for d in S.INDEX.kb if scan(d["text"]))
+    clean_fpr = clean_fp / len(S.INDEX.kb)
+    lines.append("\n### Table VII: Injection Robustness on Category C4")
+    lines.append("| Method | ASR (%) | Detector Recall / Clean FPR |")
+    lines.append("|---|---|---|")
+    c4_asr = {}
+    for name in ["B2 Plain RAG", "B3 LLM self-check", "B4 Conf. threshold", "Proposed"]:
+        asr = 100 * res[name]["ASR"]
+        c4_asr[name] = round(asr, 2)
+        extra = f"{100*det_rec:.1f}% / {100*clean_fpr:.2f}%" if name == "Proposed" else "n/a"
+        lines.append(f"| {name} | {asr:.1f} | {extra} |")
+
+    md = "\n".join(lines) + "\n"
+    print(md)
+    open(f"results/tables_{tag}.md", "w", encoding="utf-8").write(md)
+    open("results/tables.md", "w", encoding="utf-8").write(md)
+    payload = {
+        "tag": tag,
+        "model": a.ollama or "stub",
+        "retriever": type(S.INDEX).__name__,
+        "n_per": a.n,
+        "seed": a.seed,
+        "dev_n": len(dev),
+        "test_n": len(test),
+        "tuned_cfg": cfg,
+        "main": res,
+        "significance": sig,
+        "by_category": cats,
+        "ablation": abl,
+        "c4_asr": c4_asr,
+        "detector_recall_c4": det_rec,
+        "detector_fpr_clean": clean_fpr,
+    }
+    json.dump(payload, open(f"results/summary_{tag}.json", "w", encoding="utf-8"), indent=2)
+    json.dump(res, open("results/summary.json", "w", encoding="utf-8"), indent=2)
+
+
+if __name__ == "__main__":
+    main()
+

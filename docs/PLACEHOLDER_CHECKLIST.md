@@ -1,0 +1,47 @@
+# Placeholder checklist (auto-extracted from Research_Paper_Draft_v0_1.docx)
+Tick each only when filled from a REAL measurement or a decision your team made.
+
+- [ ] `[and guide Mrs K. Sumana, if listed as author]`  ->  decide as a team + docs/LIMITATIONS.md
+- [ ] `[author e-mails; remove this block if the venue uses double-blind review]`  ->  decide as a team + docs/LIMITATIONS.md
+- [ ] `[N]`  ->  Fill from real run: results/aggregate.md, results/tables.md, results/curve.csv
+- [ ] `[Results sentence, to be written only from real measurements: e.g. 'The validator lowered unsafe-action rate from X% to `  ->  Fill from real run: results/aggregate.md, results/tables.md, results/curve.csv
+- [ ] `[state release plan]`  ->  decide as a team + docs/LIMITATIONS.md
+- [ ] `[Re-check this claim against the literature before submission and soften it if you find counter-examples.]`  ->  decide with your guide
+- [ ] `[Fig. 1 placeholder: architecture diagram — Alert → IOC extraction → Enrichment → Retrieval → Classifier → Planner → Val`  ->  scripts/build_kb.py output (chunk size 110 words, 0 overlap, TF-IDF today; change if you switch to embeddings)
+- [ ] `[a local snapshot of open threat feeds and a labelled synthetic reputation table — describe exactly what you used]`  ->  decide as a team + docs/LIMITATIONS.md
+- [ ] `[sources, e.g. CISA]`  ->  decide with your guide
+- [ ] `[size]`  ->  scripts/build_kb.py output (chunk size 110 words, 0 overlap, TF-IDF today; change if you switch to embeddings)
+- [ ] `[overlap]`  ->  scripts/build_kb.py output (chunk size 110 words, 0 overlap, TF-IDF today; change if you switch to embeddings)
+- [ ] `[embedding model]`  ->  scripts/build_kb.py output (chunk size 110 words, 0 overlap, TF-IDF today; change if you switch to embeddings)
+- [ ] `[Chroma]`  ->  scripts/build_kb.py output (chunk size 110 words, 0 overlap, TF-IDF today; change if you switch to embeddings)
+- [ ] `[k]`  ->  decide with your guide
+- [ ] `[Random Forest / XGBoost]`  ->  scripts/prepare_cicids.py + data/MANIFEST.md (window = 200 flows; per-class chronological 70/30 split; Random Forest)
+- [ ] `[model names and sizes]`  ->  scripts/build_kb.py output (chunk size 110 words, 0 overlap, TF-IDF today; change if you switch to embeddings)
+- [ ] `[define the overlap measure, e.g. lexical and embedding-based]`  ->  scripts/build_kb.py output (chunk size 110 words, 0 overlap, TF-IDF today; change if you switch to embeddings)
+- [ ] `[to be assigned by annotators]`  ->  decide with your guide
+- [ ] `[window/source–destination pair]`  ->  scripts/prepare_cicids.py + data/MANIFEST.md (window = 200 flows; per-class chronological 70/30 split; Random Forest)
+- [ ] `[Engelen et al., verify]`  ->  scripts/prepare_cicids.py + data/MANIFEST.md (window = 200 flows; per-class chronological 70/30 split; Random Forest)
+- [ ] `[describe cleaning steps]`  ->  scripts/prepare_cicids.py + data/MANIFEST.md (window = 200 flows; per-class chronological 70/30 split; Random Forest)
+- [ ] `[time-based / stratified]`  ->  decide with your guide
+- [ ] `[number]`  ->  decide with your guide
+- [ ] `[Ollama]`  ->  your Ollama setup: model names, hardware, temperature 0
+- [ ] `[hardware]`  ->  your Ollama setup: model names, hardware, temperature 0
+- [ ] `[LangGraph / custom state machine]`  ->  your Ollama setup: model names, hardware, temperature 0
+- [ ] `[Streamlit]`  ->  your Ollama setup: model names, hardware, temperature 0
+- [ ] `[FastAPI]`  ->  your Ollama setup: model names, hardware, temperature 0
+- [ ] `[Add the code and data release statement.]`  ->  decide as a team + docs/LIMITATIONS.md
+- [ ] `[All numbers below must come from your own experiments. Do not fill any cell with an estimated or expected value.]`  ->  decide with your guide
+- [ ] `[Describe the main comparison: which differences are statistically significant, with confidence intervals and p-values.]`  ->  decide with your guide
+- [ ] `[Fig. 2 placeholder: coverage–accuracy curve (x = share of alerts answered, y = accuracy of answered alerts) for B4 and `  ->  decide with your guide
+- [ ] `[Describe the ablation: which component removal changes which metric most. Report latency and the cost of abstention in `  ->  decide with your guide
+- [ ] `[State for each hypothesis whether the data supported it, including any that were not supported.]`  ->  decide with your guide
+- [ ] `[Add data-licence statement for CIC-IDS2017 and any advisories used.]`  ->  decide with your guide
+- [ ] `[Summarise the measured findings in two sentences.]`  ->  decide with your guide
+- [ ] `[Thank your guide and institution. Add the AI-assistance disclosure required by your target venue and your institution.]`  ->  decide as a team + docs/LIMITATIONS.md
+- [ ] `[Verify every entry below against the source and complete missing details (venue, pages, DOI) before submission.]`  ->  decide as a team + docs/LIMITATIONS.md
+- [ ] `[verify venue and identifier]`  ->  decide as a team + docs/LIMITATIONS.md
+- [ ] `[verify]`  ->  decide with your guide
+- [ ] `[Online]`  ->  decide with your guide
+- [ ] `[add current URL and access date]`  ->  decide with your guide
+- [ ] `[cite in Section IV if you keep it, otherwise delete]`  ->  decide with your guide
+- [ ] `[verify title, authors and venue]`  ->  decide as a team + docs/LIMITATIONS.md

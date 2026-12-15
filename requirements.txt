@@ -1,0 +1,11 @@
+# core smoke test needs only the standard library (Python 3.10+)
+pytest
+streamlit
+# real pipeline
+pandas
+scikit-learn
+chromadb
+sentence-transformers
+streamlit
+fastapi
+uvicorn

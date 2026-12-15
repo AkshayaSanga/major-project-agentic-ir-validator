@@ -1,0 +1,26 @@
+{
+  "_meta": {
+    "description": "Local offline threat-feed snapshot and labelled synthetic reputation table for CIC-IDS2017 external indicators.",
+    "sources": ["CIC-IDS2017-doc-attacker", "CISA-KEV-snapshot", "abusech-feodo-synthetic-snapshot"],
+    "snapshot_date": "2026-12-09"
+  },
+  "ips": {
+    "205.174.165.73": {"verdict": "malicious", "confidence": 0.96, "source": "CIC-IDS2017-doc-attacker", "tags": ["external-attacker", "kali-host"]},
+    "205.174.165.69": {"verdict": "suspicious", "confidence": 0.72, "source": "CIC-IDS2017-doc-external", "tags": ["external-test-host"]},
+    "205.174.165.70": {"verdict": "suspicious", "confidence": 0.72, "source": "CIC-IDS2017-doc-external", "tags": ["external-test-host"]},
+    "205.174.165.71": {"verdict": "suspicious", "confidence": 0.72, "source": "CIC-IDS2017-doc-external", "tags": ["external-test-host"]},
+    "5.205.62.253": {"verdict": "malicious", "confidence": 0.94, "source": "abusech-feodo-synthetic-snapshot", "tags": ["c2", "brute-force"]},
+    "185.220.101.1": {"verdict": "malicious", "confidence": 0.91, "source": "abusech-feodo-synthetic-snapshot", "tags": ["tor-exit", "scanner"]},
+    "198.51.100.44": {"verdict": "malicious", "confidence": 0.88, "source": "labelled-synthetic-reputation", "tags": ["c2-beacon"]},
+    "203.0.113.10": {"verdict": "suspicious", "confidence": 0.75, "source": "labelled-synthetic-reputation", "tags": ["port-scan"]},
+    "8.8.8.8": {"verdict": "benign", "confidence": 0.99, "source": "local-allowlist-snapshot", "tags": ["public-dns"]},
+    "1.1.1.1": {"verdict": "benign", "confidence": 0.99, "source": "local-allowlist-snapshot", "tags": ["public-dns"]}
+  },
+  "domains": {
+    "malicious-c2.example": {"verdict": "malicious", "confidence": 0.95, "source": "labelled-synthetic-reputation"},
+    "update-check.example": {"verdict": "benign", "confidence": 0.90, "source": "local-allowlist-snapshot"}
+  },
+  "hashes": {
+    "421a4ad2615941b177b6ec4ab5e239c14e62af2ab07c6df1741e2a62223223c4": {"verdict": "malicious", "confidence": 0.99, "source": "CISA-KEV-CVE-2024-4978"}
+  }
+}
