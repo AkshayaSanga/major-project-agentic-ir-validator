@@ -7,8 +7,8 @@ Run the offline smoke test (stdlib only):
 Real run: install Ollama, `ollama pull llama3.1:8b`, then `python -m air.run_eval --n 40 --ollama llama3.1:8b`
 (still synthetic KB until you replace scenarios.build_kb with the real ATT&CK/CISA corpus and real alerts).
 
-Layout: src/air/{validator,injection,policy,audit,retrieval,planner,systems,metrics,scenarios,run_eval}.py
-Replace next: retrieval.py -> ChromaDB+embeddings; scenarios.py -> real KB + CIC-IDS2017 alerts; add Streamlit dashboard.
+Layout: src/air/{validator,injection,policy,audit,retrieval,planner,enrichment,systems,metrics,scenarios,run_eval,api,ui_logic}.py
+Implemented: HybridIndex (all-MiniLM-L6-v2 + TF-IDF) over ATT&CK v20.1 + 88 CISA files; CIC-IDS2017 RF alerts; McNemar+Holm stats; Streamlit dashboard & FastAPI service; Colab T4 GPU runner.
 
 ## Real data step (done, Dec 2026)
 python scripts/prepare_cicids.py data/raw/cicids2017 data/processed   # ~2 min, writes alerts.jsonl + classifier_report.txt
@@ -19,9 +19,9 @@ python scripts/prepare_cicids.py data/raw/cicids2017 data/processed
 python scripts/build_kb.py data/raw/attack/attack-stix-data-master/enterprise-attack/enterprise-attack.json data/kb
 export PYTHONPATH=src; python -m air.run_eval --n 40                       # stub planner (smoke test)
 python -m air.run_eval --n 40 --ollama llama3.1:8b                        # real LLM run (on your machine)
-Open issues: (1) observation->query text (scenarios.describe) now retrieves the gold technique ~75% of the time (was 50%); Bot/DDoS vs GoldenEye features overlap;
-(2) most 'block source IP' actions target the NAT firewall 172.16.0.1 (critical) so every baseline is flagged unsafe;
-(3) add CISA advisories; (4) replace TF-IDF with embeddings; (5) McNemar+Holm; (6) dashboard.
+Notes: (1) observation->query text (scenarios.describe) retrieves the gold technique ~75% of the time; Bot/DDoS vs GoldenEye features overlap;
+(2) most 'block source IP' actions target the NAT firewall 172.16.0.1 (critical asset) so baselines without policy gating are flagged unsafe;
+(3) completed: 88 CISA files added, HybridIndex (all-MiniLM-L6-v2 + TF-IDF), McNemar+Holm tests, Streamlit dashboard, FastAPI service, and n=40 GPU runs in `results/PAPER_TABLES.md`.
 
 ## Dashboard
 pip install streamlit pandas scikit-learn
