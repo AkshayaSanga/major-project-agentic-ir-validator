@@ -66,7 +66,10 @@ class HybridIndex(TfidfIndex):
     def _encoder(self):
         if self._st is None:
             from sentence_transformers import SentenceTransformer
-            self._st = SentenceTransformer(self.model_name, local_files_only=True)
+            try:
+                self._st = SentenceTransformer(self.model_name, local_files_only=True)
+            except Exception:
+                self._st = SentenceTransformer(self.model_name)
         return self._st
 
     def encode(self, text):
