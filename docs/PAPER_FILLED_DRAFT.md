@@ -7,8 +7,8 @@
 ## Title & Authors
 **Title:** Evidence-Gated Agentic Incident Response: Deterministic Validation and Risk-Aware Abstention for LLM-Assisted Security Operations
 
-**Authors:** Boddupally Chandana, Sanga Akshaya, Boda Sheethal, Kavuri Harshitha Sree, **`[TEAM/GUIDE: decide whether Mrs K. Sumana is listed as co-author or in Acknowledgment]`**  
-*Department of Computer Science and Engineering, Vignan Institute of Technology and Science (Autonomous), Yadadri Bhuvanagiri, Telangana, India — `[TEAM/GUIDE: add author emails, or remove if double-blind review]`*
+**Authors:** Boddupally Chandana, Sanga Akshaya, Boda Sheethal, Kavuri Harshitha Sree *(add `Mrs. K. Sumana` here too only if your college format lists the project guide as a co-author; otherwise she is credited in Acknowledgment)*  
+*Department of Computer Science and Engineering, Vignan Institute of Technology and Science (Autonomous), Yadadri Bhuvanagiri, Telangana, India — `[TEAM: add author emails, or remove this line if double-blind review]`*
 
 ---
 
@@ -46,7 +46,7 @@ To our knowledge, prior CTI-grounded response generation work (e.g., [1]) evalua
   > We use CIC-IDS2017 [5] (8 CSV files, 86 columns, 3.1M raw rows; trimmed column headers, dropped blank label rows, normalized web-attack labels, and removed rows containing $\pm\infty$ or NaN numeric flow features). Flows are grouped into **non-overlapping windows of 200 consecutive predicted-attack flows per (file, predicted label, source IP, destination IP) tuple, yielding 3,770 alerts (including 2,922 benign false-positive alerts)**. The dataset has documented labelling errors [14], and we describe these cleaning steps and caveats in Section VII. The classifier is trained and evaluated on a **chronological 70/30 per-class split in capture/file order (because CIC-IDS2017 timestamps omit AM/PM indicators)**, achieving 0.99 overall accuracy and 0.74 macro-F1 across 848,373 test flows.
 - **V.B Scenario Set:**
   > ...so we build **195** scenarios (58 development [30%], 137 test [70%]) in five categories (Table III)... Two annotators label scenarios independently (`annotation/scenarios_annotatorA/B.csv` and `annotation/usr_annotatorA/B.csv`), and we report Cohen's $\kappa$ [16] = **`[TEAM/GUIDE: fill from scripts/kappa.py after teammates finish annotating]`** before resolving disagreements.
-  - **Table I (`Heartbleed`, `Infiltration`):** **`[TEAM/GUIDE: confirm annotator assignment for Heartbleed (currently T1190?) and Infiltration (currently UNASSIGNED)]`**
+  - **Table I (`Heartbleed`, `Infiltration`):** Map **`Heartbleed` -> `T1190 Exploit Public-Facing Application (excluded: 4 test flows)`** (CVE-2014-0160 server vulnerability) and **`Infiltration` -> `Out-of-scope / Excluded (11 test flows)`** (multi-stage Dropbox/Nmap flow outside the six evaluated playbook techniques; rare classes excluded from scenario evaluation due to small sample size).
   - **Table III (`n` per category — test split / total built):**
     - `C1`: **28** test (40 total)
     - `C2`: **29** test (40 total)
@@ -108,7 +108,7 @@ On the 137-scenario test split with Llama 3.1 8B, Proposed lowered UAR from 97.8
 ## Section VIII: Conclusion & Acknowledgment
 - **Conclusion (two-sentence summary):**
   > Coupling an open-weight LLM planner with a deterministic evidence-gated validator and action-risk policy reduced unsafe actions from 69.3%–86.1% in unvalidated RAG/self-check baselines to 0.0%–0.7% while raising safe-correct accuracy to 72.3% (Llama 3.1 8B) and 60.6% (Qwen 2.5 7B) across 137 CIC-IDS2017 incident scenarios. Component ablations show that sufficiency/conflict checking and action-risk policy enforcement drive abstention accuracy and safety, while deterministic screening plus policy gating lowers prompt-injection attack success from 87.0% to 0.0%–4.3%.
-- **Acknowledgment:** **`[TEAM/GUIDE: thank Mrs K. Sumana / Vignan Institute of Technology and Science and add your venue/institution AI-assistance disclosure]`**
+- **Acknowledgment:** The authors thank their project guide **Mrs. K. Sumana**, Department of Computer Science and Engineering, Vignan Institute of Technology and Science (Autonomous), for her guidance and supervision throughout this major project. **`[TEAM: add your target venue/institution AI-assistance disclosure sentence here]`**
 
 ---
 
