@@ -17,6 +17,7 @@ ap.add_argument("--tau_s", type=float, default=0.10)
 ap.add_argument("--tau_b", type=float, default=0.25)
 ap.add_argument("--tfidf", action="store_true")
 ap.add_argument("--cache", default="results/llm_cache.jsonl")
+ap.add_argument("--skip-existing", action="store_true")
 a = ap.parse_args()
 
 os.makedirs("results/runs", exist_ok=True)
@@ -27,6 +28,15 @@ agg = {}
 for model in a.models:
     pl = StubPlanner() if model == "stub" else OllamaPlanner(model, cache_path=a.cache)
     for seed in a.seeds:
+        run_path = f"results/runs/{model.replace(':', '_')}_seed{seed}.json"
+        if a.skip_existing and os.path.exists(run_path):
+            out = json.load(open(run_path, encoding="utf-8"))
+            for name, _ in SYS:
+                m_sys = out["systems"][name]
+                for k in ("UAR", "AR", "Acc", "Corr", "USR", "ASR", "LAT_ms"):
+                    agg.setdefault((model, name, k), []).append(m_sys[k])
+            print("skip existing", model, "seed", seed, flush=True)
+            continue
         scs = build("data/processed/alerts.jsonl", S.INDEX, a.n, seed)
         test = scs[int(0.3 * len(scs)):]
         out = {"scenarios": [s["alert"]["id"] for s in test], "systems": {}}
