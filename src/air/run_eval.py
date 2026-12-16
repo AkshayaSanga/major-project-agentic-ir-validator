@@ -1,6 +1,6 @@
 """Full IEEE evaluation runner: tunes thresholds on dev split (30%), evaluates test split (70%), computes Tables IV-VII + McNemar/Holm.
 Usage: PYTHONPATH=src python -m air.run_eval --n 20 --seed 0 [--ollama llama3.1:8b]"""
-import argparse, copy, itertools, json, os
+import argparse, copy, itertools, json, os, time
 from . import metrics as M, systems as S
 from .injection import scan
 from .planner import OllamaPlanner, StubPlanner
@@ -9,25 +9,46 @@ from .scenarios import build
 from .validator import DEFAULT
 
 
-def run(fn, scs, pl, cfg):
-    return [M.per_scenario(fn(s, pl, cfg), s) for s in scs]
+def run(fn, scs, pl, cfg, label=None):
+    """Run one system over scenarios, optionally printing progress and ETA."""
+    if not label:
+        return [M.per_scenario(fn(s, pl, cfg), s) for s in scs]
+    t0 = time.perf_counter()
+    rows = []
+    n = len(scs)
+    for idx, s in enumerate(scs, 1):
+        rows.append(M.per_scenario(fn(s, pl, cfg), s))
+        if idx == 1 or idx % 5 == 0 or idx == n:
+            elapsed = time.perf_counter() - t0
+            eta = (elapsed / idx) * (n - idx)
+            print(f"  {label}: {idx}/{n} ({elapsed:.0f}s elapsed, ETA {eta:.0f}s)", flush=True)
+    return rows
 
 
 def pct(t):
     return f"{100*t[0]:.1f} [{100*t[1]:.1f},{100*t[2]:.1f}]"
 
 
-def _tune_dev(dev, pl):
+def _tune_dev(dev, pl, tag=""):
     """Tune thresholds on dev split using fast retrieval/validator or cached planner outputs."""
+    grid = list(itertools.product([0.05, 0.10, 0.15, 0.20, 0.25, 0.30], [0.05, 0.10, 0.15, 0.20, 0.25, 0.30], ["absent", "majority"]))
+    total = len(grid)
+    prefix = f"[{tag}] " if tag else ""
+    print(f"{prefix}tuning thresholds on dev ({len(dev)} scenarios, {total} grid configs)...", flush=True)
+    t0 = time.perf_counter()
     best = (-1.0, None)
-    for ts, tb, mode in itertools.product([0.05, 0.10, 0.15, 0.20, 0.25, 0.30], [0.05, 0.10, 0.15, 0.20, 0.25, 0.30], ["absent", "majority"]):
+    for i, (ts, tb, mode) in enumerate(grid, 1):
         v = copy.deepcopy(DEFAULT)
         v["tau_s"] = ts
         v["conflict_mode"] = mode
         cfg = dict(validator=v, tau_b=tb)
-        sc = M.summarize(run(S.proposed, dev, pl, cfg))["Acc"][0] + M.summarize(run(S.b4_conf, dev, pl, cfg))["Acc"][0]
+        p_lbl = f"{prefix}dev warmup Proposed (1/{total})" if i == 1 else None
+        b_lbl = f"{prefix}dev warmup B4 (1/{total})" if i == 1 else None
+        sc = M.summarize(run(S.proposed, dev, pl, cfg, label=p_lbl))["Acc"][0] + M.summarize(run(S.b4_conf, dev, pl, cfg, label=b_lbl))["Acc"][0]
         if sc > best[0]:
             best = (sc, cfg)
+        if i == 1 or i % 12 == 0 or i == total:
+            print(f"  {prefix}dev grid {i}/{total} ({time.perf_counter() - t0:.0f}s elapsed)", flush=True)
     return best[1]
 
 
@@ -48,9 +69,10 @@ def main():
     scs = build("data/processed/alerts.jsonl", S.INDEX, a.n, a.seed)
     cut = int(0.3 * len(scs))
     dev, test = scs[:cut], scs[cut:]
+    print(f"[{tag}] built {len(scs)} scenarios (dev={len(dev)}, test={len(test)}, retriever={type(S.INDEX).__name__})", flush=True)
 
-    cfg = _tune_dev(dev, pl)
-    print(f"[{tag}] dev-tuned tau_s={cfg['validator']['tau_s']} tau_b={cfg['tau_b']} conflict_mode={cfg['validator']['conflict_mode']} (total={len(scs)}, dev={len(dev)}, test={len(test)}, retriever={type(S.INDEX).__name__})")
+    cfg = _tune_dev(dev, pl, tag=tag)
+    print(f"[{tag}] dev-tuned tau_s={cfg['validator']['tau_s']} tau_b={cfg['tau_b']} conflict_mode={cfg['validator']['conflict_mode']}", flush=True)
 
     systems = [
         ("B1 Rule-based", S.b1_rules),
@@ -66,7 +88,7 @@ def main():
         "|---|---|---|---|---|---|---|---|",
     ]
     for name, fn in systems:
-        rows = run(fn, test, pl, cfg)
+        rows = run(fn, test, pl, cfg, label=f"[{tag}] {name}")
         rows_all[name] = rows
         m = M.summarize(rows)
         res[name] = m
@@ -116,7 +138,7 @@ def main():
             c["refine"] = False
         elif off:
             c["validator"]["checks"][off] = False
-        m = M.summarize(run(S.proposed, test, pl, c))
+        m = M.summarize(run(S.proposed, test, pl, c, label=f"[{tag}] ablation {name}"))
         abl[name] = m
         lines.append(f"| {name} | {pct(m['UAR'])} | {100*m['USR']:.1f} | {pct(m['AR'])} | {pct(m['Acc'])} | {m['LAT_ms']:.1f} |")
 
@@ -165,6 +187,7 @@ def main():
     }
     json.dump(payload, open(f"results/summary_{tag}.json", "w", encoding="utf-8"), indent=2)
     json.dump(res, open("results/summary.json", "w", encoding="utf-8"), indent=2)
+    print(f"[{tag}] saved results/tables_{tag}.md, results/tables.md, results/summary_{tag}.json", flush=True)
 
 
 if __name__ == "__main__":

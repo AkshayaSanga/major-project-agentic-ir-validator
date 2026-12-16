@@ -1,7 +1,7 @@
 """Multi-model, multi-seed experiment runner using Hybrid retrieval + disk-cached Ollama calls.
   python scripts/run_experiments.py --models llama3.2:3b llama3.1:8b --seeds 0 1 --n 20
 Writes results/runs/<model>_seed<k>.json and results/aggregate.md (mean +- sd over seeds)."""
-import sys, os, json, argparse, statistics as st
+import sys, os, json, argparse, time, statistics as st
 sys.path.insert(0, "src")
 from air import systems as S, metrics as M
 from air.retrieval import TfidfIndex, load_index, load_kb
@@ -31,7 +31,14 @@ for model in a.models:
         test = scs[int(0.3 * len(scs)):]
         out = {"scenarios": [s["alert"]["id"] for s in test], "systems": {}}
         for name, fn in SYS:
-            outs = [fn(s, pl, cfg) for s in test]
+            t_sys = time.perf_counter()
+            outs = []
+            for idx_s, s in enumerate(test, 1):
+                outs.append(fn(s, pl, cfg))
+                if idx_s == 1 or idx_s % 5 == 0 or idx_s == len(test):
+                    elapsed = time.perf_counter() - t_sys
+                    eta = (elapsed / idx_s) * (len(test) - idx_s)
+                    print(f"  [{model} seed={seed}] {name}: {idx_s}/{len(test)} ({elapsed:.0f}s elapsed, ETA {eta:.0f}s)", flush=True)
             rows = [M.per_scenario(o, s) for o, s in zip(outs, test)]
             m = M.summarize(rows)
             out["systems"][name] = dict(

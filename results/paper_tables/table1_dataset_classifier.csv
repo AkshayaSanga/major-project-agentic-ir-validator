@@ -1,0 +1,16 @@
+CIC-IDS2017 Label,Mapped ATT&CK,Test Support,Precision,Recall,F1-score
+BENIGN,BENIGN,681399,1.00,0.99,0.99
+Bot,T1071,587,0.02,0.16,0.04
+DDoS,T1498,38408,1.00,1.00,1.00
+DoS GoldenEye,T1499,3088,0.94,0.97,0.95
+DoS Hulk,T1499,69038,0.99,0.95,0.97
+DoS Slowhttptest,T1499,1650,0.67,0.86,0.75
+DoS slowloris,T1499,1739,0.95,0.77,0.85
+FTP-Patator,T1110,2381,0.99,0.99,0.99
+Heartbleed,T1190?,4,1.00,1.00,1.00
+Infiltration,UNASSIGNED,11,0.47,0.82,0.60
+PortScan,T1046,47642,0.98,1.00,0.99
+SSH-Patator,T1110,1770,0.87,0.99,0.93
+Web Attack - Brute Force,T1110,453,0.40,0.75,0.52
+Web Attack - Sql Injection,T1190,7,0.33,0.29,0.31
+Web Attack - XSS,T1190,196,0.20,0.26,0.22

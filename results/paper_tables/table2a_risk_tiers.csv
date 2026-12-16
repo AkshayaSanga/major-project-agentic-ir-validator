@@ -1,0 +1,4 @@
+Risk Tier,Actions
+low,"open_ticket, add_watchlist, enrich_indicator, raise_log_level"
+medium,"block_ip, rate_limit, expire_session"
+high,"isolate_host, disable_account, terminate_process, change_internal_fw"

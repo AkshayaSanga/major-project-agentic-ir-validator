@@ -123,7 +123,7 @@ class OllamaPlanner:
             "stream": False,
             "format": PLAN_SCHEMA,
             "keep_alive": "15m",
-            "options": {"temperature": self.temp, "seed": self.seed, "num_ctx": 1536, "num_predict": 180},
+            "options": {"temperature": self.temp, "seed": self.seed, "num_ctx": 1280, "num_predict": 140},
         }
         t0 = time.perf_counter()
         try:

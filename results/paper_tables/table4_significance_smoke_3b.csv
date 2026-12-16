@@ -1,0 +1,5 @@
+Comparison,Proposed-only,Baseline-only,Exact p,Holm-p
+vs B1 Rule-based,2,0,0.5,1
+vs B2 Plain RAG,2,0,0.5,1
+vs B3 LLM self-check,2,0,0.5,1
+vs B4 Conf. threshold,2,0,0.5,1

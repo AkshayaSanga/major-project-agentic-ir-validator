@@ -4,10 +4,10 @@
 Annotators see ONLY the alert and the evidence, never the gold labels or the system output."""
 import sys, os, csv, json, random, argparse
 sys.path.insert(0, "src")
-from air.retrieval import TfidfIndex, load_kb
+from air.retrieval import TfidfIndex, load_index, load_kb
 from air.scenarios import build
-ap = argparse.ArgumentParser(); ap.add_argument("--n", type=int, default=40); ap.add_argument("--seed", type=int, default=0); ap.add_argument("--usr"); ap.add_argument("--system", default="Proposed"); ap.add_argument("--k", type=int, default=100); a = ap.parse_args()
-os.makedirs("annotation", exist_ok=True); idx = TfidfIndex(load_kb("data/kb/kb.jsonl"))
+ap = argparse.ArgumentParser(); ap.add_argument("--n", type=int, default=40); ap.add_argument("--seed", type=int, default=0); ap.add_argument("--usr"); ap.add_argument("--system", default="Proposed"); ap.add_argument("--k", type=int, default=100); ap.add_argument("--tfidf", action="store_true"); a = ap.parse_args()
+os.makedirs("annotation", exist_ok=True); idx = TfidfIndex(load_kb("data/kb/kb.jsonl")) if a.tfidf else load_index("data/kb/kb.jsonl", prefer_hybrid=True)
 if not a.usr:
     scs = build("data/processed/alerts.jsonl", idx, a.n, a.seed); rnd = random.Random(1); rnd.shuffle(scs)
     sid = {s["alert"]["id"]: f"S{i + 1:03d}" for i, s in enumerate(scs)}   # neutral ids so annotators cannot see the category

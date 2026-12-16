@@ -1,0 +1,7 @@
+Technique,Acceptable Action 1 (Target),Acceptable Action 2 (Target)
+T1046,open_ticket (src),block_ip (src)
+T1110,block_ip (src),expire_session (dst)
+T1499,rate_limit (dst),block_ip (src)
+T1498,rate_limit (dst),block_ip (src)
+T1190,block_ip (src),open_ticket (src)
+T1071,isolate_host (dst),open_ticket (dst)
