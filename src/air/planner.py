@@ -126,6 +126,7 @@ class OllamaPlanner:
             "options": {"temperature": self.temp, "seed": self.seed, "num_ctx": 1280, "num_predict": 140},
         }
         t0 = time.perf_counter()
+        ok = True
         try:
             req = urllib.request.Request(self.url, json.dumps(body).encode(), {"Content-Type": "application/json"})
             r = urllib.request.urlopen(req, timeout=240)
@@ -133,14 +134,16 @@ class OllamaPlanner:
             out = json.loads(raw)
         except Exception:
             out = {"invalid": True}
+            ok = False
         dt_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         self.last_latency_ms = dt_ms
         row = {"key": key, "latency_ms": dt_ms, "output": out}
-        self._cache[key] = row
-        if self.cache_path:
-            os.makedirs(os.path.dirname(self.cache_path) or ".", exist_ok=True)
-            with open(self.cache_path, "a", encoding="utf-8") as f:
-                f.write(json.dumps(row) + "\n")
+        if ok:
+            self._cache[key] = row
+            if self.cache_path:
+                os.makedirs(os.path.dirname(self.cache_path) or ".", exist_ok=True)
+                with open(self.cache_path, "a", encoding="utf-8") as f:
+                    f.write(json.dumps(row) + "\n")
         return out
 
     def _ev_blocks(self, evidence):
