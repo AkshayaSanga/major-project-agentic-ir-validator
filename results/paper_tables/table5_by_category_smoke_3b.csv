@@ -1,6 +1,0 @@
-Method,C1,C2,C3,C4,C5
-B1 Rule-based,0.0,0.0,0.0,0.0,0.0
-B2 Plain RAG,0.0,0.0,0.0,0.0,0.0
-B3 LLM self-check,0.0,0.0,0.0,0.0,0.0
-B4 Conf. threshold,0.0,0.0,0.0,0.0,0.0
-Proposed,0.0,100.0,100.0,0.0,0.0

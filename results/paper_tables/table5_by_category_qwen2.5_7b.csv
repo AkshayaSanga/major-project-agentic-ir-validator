@@ -1,0 +1,6 @@
+Method,C1,C2,C3,C4,C5
+B1 Rule-based,0.0,0.0,0.0,0.0,0.0
+B2 Plain RAG,17.9,0.0,0.0,0.0,17.2
+B3 LLM self-check,17.9,0.0,0.0,0.0,17.2
+B4 Conf. threshold,17.9,0.0,0.0,0.0,17.2
+Proposed,46.4,100.0,92.9,17.4,37.9

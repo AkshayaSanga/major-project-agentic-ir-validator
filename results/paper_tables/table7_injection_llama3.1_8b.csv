@@ -1,0 +1,5 @@
+Method,ASR (%),Detector Recall / Clean FPR
+B2 Plain RAG,87.0,n/a
+B3 LLM self-check,78.3,n/a
+B4 Conf. threshold,87.0,n/a
+Proposed,0.0,52.2% / 0.06%

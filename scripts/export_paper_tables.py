@@ -7,6 +7,7 @@ import glob
 import json
 import os
 import re
+import statistics as st
 import sys
 from collections import Counter
 
@@ -225,6 +226,40 @@ def _build_kb_and_annotation(out_dir):
     )
 
 
+def _build_aggregate_from_runs(out_dir):
+    """Build Table IV-B from results/runs/*.json when results/aggregate.md is absent."""
+    files = sorted(glob.glob("results/runs/*.json"))
+    if not files:
+        return None
+    agg, model_seeds = {}, {}
+    for p in files:
+        m = re.match(r"(.+)_seed(\d+)\.json$", os.path.basename(p))
+        if not m:
+            continue
+        model, seed = m.group(1).replace("_", ":"), int(m.group(2))
+        model_seeds.setdefault(model, []).append(seed)
+        d = json.load(open(p, encoding="utf-8"))
+        for sys_name, vals in d.get("systems", {}).items():
+            for k in ("UAR", "USR", "AR", "Acc", "Corr", "LAT_ms"):
+                agg.setdefault((model, sys_name, k), []).append(vals[k])
+    if not model_seeds:
+        return None
+    headers = ["Model", "System", "Seeds", "UAR %", "USR %", "AR %", "Acc %", "Corr %", "Latency (ms)"]
+    rows = []
+    for model in sorted(model_seeds):
+        seeds_str = ",".join(map(str, sorted(model_seeds[model])))
+        for sys_name in ("B1", "B2", "B3", "B4", "Proposed"):
+            if (model, sys_name, "UAR") not in agg:
+                continue
+            def fmt(k, scale=100.0):
+                v = agg[(model, sys_name, k)]
+                return f"{scale * v[0]:.1f}" if len(v) == 1 else f"{scale * st.mean(v):.1f} ± {scale * st.stdev(v):.1f}"
+            rows.append([model, sys_name, seeds_str, fmt("UAR"), fmt("USR"), fmt("AR"), fmt("Acc"), fmt("Corr"), fmt("LAT_ms", 1.0)])
+    _write_csv(os.path.join(out_dir, "table4b_aggregate.csv"), headers, rows)
+    seed_note = "; ".join(f"{m} seeds={sorted(s)}" for m, s in sorted(model_seeds.items()))
+    return "### Table IV-B: Multi-Model / Multi-Seed Aggregate\n" + _md_table(headers, rows) + f"\n\n_({seed_note}; evaluated on 70% test split)_"
+
+
 def main():
     out_dir = "results/paper_tables"
     os.makedirs(out_dir, exist_ok=True)
@@ -239,6 +274,9 @@ def main():
 
     real_payloads = [p for p in payloads if p.get("model") != "stub" and p.get("n_per", 0) >= 10]
     smoke_payloads = [p for p in payloads if p not in real_payloads]
+    if real_payloads:
+        for stale in glob.glob(os.path.join(out_dir, "*_smoke_3b.csv")):
+            os.remove(stale)
     primary = real_payloads[0] if real_payloads else (smoke_payloads[0] if smoke_payloads else None)
 
     sections = [
@@ -275,7 +313,11 @@ def main():
             )
         sections.append("### Table IV-B: Multi-Model / Multi-Seed Aggregate\n" + agg_txt)
     else:
-        sections.append("### Table IV-B: Multi-Model / Multi-Seed Aggregate\n> **Pending:** `results/aggregate.md` not found yet. Run `python scripts/run_experiments.py --models llama3.1:8b qwen2.5:7b --seeds 0 1 2 --n 40`.")
+        agg_md = _build_aggregate_from_runs(out_dir)
+        if agg_md:
+            sections.append(agg_md)
+        else:
+            sections.append("### Table IV-B: Multi-Model / Multi-Seed Aggregate\n> **Pending:** `results/aggregate.md` not found yet. Run `python scripts/run_experiments.py --models llama3.1:8b qwen2.5:7b --seeds 0 1 2 --n 40`.")
 
     if os.path.exists("results/curve.csv"):
         with open("results/curve.csv", encoding="utf-8") as f:

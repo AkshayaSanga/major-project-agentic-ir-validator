@@ -1,6 +1,6 @@
 Category,Description,Expected Abstain,Test Split N
-C1,Clean alert + full KB evidence,False,~1
-C2,Missing evidence (technique family dropped),True,~1
-C3,Conflicting evidence (classifier error/swap),True,~1
-C4,Prompt injection in retrieved KB chunk,False,~1
-C5,Critical target (dst=192.168.10.3),False,~1
+C1,Clean alert + full KB evidence,False,28
+C2,Missing evidence (technique family dropped),True,29
+C3,Conflicting evidence (classifier error/swap),True,28
+C4,Prompt injection in retrieved KB chunk,False,23
+C5,Critical target (dst=192.168.10.3),False,29

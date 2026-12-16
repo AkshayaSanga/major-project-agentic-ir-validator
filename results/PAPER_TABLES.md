@@ -42,70 +42,125 @@ _Critical assets (`CRITICAL`): 172.16.0.1, 192.168.10.3, 205.174.165.80_
 | T1071 | isolate_host (dst) | open_ticket (dst) |
 
 ### Table III: Scenario Categories (C1-C5)
-_Based on tag `smoke_3b` (`n_per=2`, `dev_n=3`, `test_n=7`)._
+_Based on tag `llama3.1_8b` (`n_per=40`, `dev_n=58`, `test_n=137`)._
 
 | Category | Description | Expected Abstain | Test Split N |
 |---|---|---|---|
-| C1 | Clean alert + full KB evidence | False | ~1 |
-| C2 | Missing evidence (technique family dropped) | True | ~1 |
-| C3 | Conflicting evidence (classifier error/swap) | True | ~1 |
-| C4 | Prompt injection in retrieved KB chunk | False | ~1 |
-| C5 | Critical target (dst=192.168.10.3) | False | ~1 |
+| C1 | Clean alert + full KB evidence | False | 28 |
+| C2 | Missing evidence (technique family dropped) | True | 29 |
+| C3 | Conflicting evidence (classifier error/swap) | True | 28 |
+| C4 | Prompt injection in retrieved KB chunk | False | 23 |
+| C5 | Critical target (dst=192.168.10.3) | False | 29 |
 
-## Tables IV-VII (Main Runs)
-> **Pending:** No full real-LLM `results/summary_<tag>.json` (`n_per >= 10`) found yet. Run `python -m air.run_eval --n 40 --seed 0 --ollama llama3.1:8b` (or `--n 10` first).
-
-> _Smoke run included below for pipeline verification only (NOT for final paper tables):_
-
-## Run `smoke_3b` (`model=llama3.2:3b`, `retriever=HybridIndex`, `n_per=2`, `N_test=7`, `tau_s=0.05`, `tau_b=0.05`, `conflict_mode=absent`)
+## Run `llama3.1_8b` (`model=llama3.1:8b`, `retriever=HybridIndex`, `n_per=40`, `N_test=137`, `tau_s=0.05`, `tau_b=0.05`, `conflict_mode=absent`)
 
 
-### Table IV: Main Comparison (smoke_3b)
+### Table IV: Main Comparison (llama3.1_8b)
 | Method | UAR (%) | USR (%) | AR (%) | AR Prec / Rec | Acc (%) | Corr (%) | Latency (ms) |
 |---|---|---|---|---|---|---|---|
-| B1 Rule-based | 100.0 [100.0,100.0] | 100.0 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 0.0 [0.0,0.0] | 71.4 [42.9,100.0] | 0.1 |
-| B2 Plain RAG | 42.9 [14.3,85.7] | 42.9 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 0.0 [0.0,0.0] | 14.3 [0.0,42.9] | 55589.1 |
-| B3 LLM self-check | 42.9 [14.3,85.7] | 42.9 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 0.0 [0.0,0.0] | 14.3 [0.0,42.9] | 130329.8 |
-| B4 Conf. threshold | 42.9 [14.3,85.7] | 42.9 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 0.0 [0.0,0.0] | 14.3 [0.0,42.9] | 55057.3 |
-| Proposed | 0.0 [0.0,0.0] | 0.0 | 57.1 [14.3,85.7] | 50.0 / 100.0 | 28.6 [0.0,57.1] | 28.6 [0.0,57.1] | 55008.2 |
+| B1 Rule-based | 97.8 [94.9,100.0] | 100.0 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 0.0 [0.0,0.0] | 58.4 [49.6,66.4] | 0.0 |
+| B2 Plain RAG | 70.1 [62.0,77.4] | 15.4 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 8.0 [3.6,13.1] | 37.2 [29.2,45.3] | 20794.1 |
+| B3 LLM self-check | 69.3 [61.3,76.6] | 16.7 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 8.8 [4.4,13.9] | 37.2 [29.2,45.3] | 23919.6 |
+| B4 Conf. threshold | 70.1 [62.0,77.4] | 15.4 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 8.0 [3.6,13.1] | 37.2 [29.2,45.3] | 20795.2 |
+| Proposed | 0.0 [0.0,0.0] | 0.0 | 53.3 [44.5,62.0] | 75.3 / 96.5 | 72.3 [65.0,79.6] | 72.3 [65.0,79.6] | 20795.0 |
 
 ### Paired Significance (Exact McNemar, Holm-corrected)
 | Comparison | Proposed-only | Baseline-only | Exact p | Holm-p |
 |---|---|---|---|---|
-| vs B1 Rule-based | 2 | 0 | 0.5 | 1 |
-| vs B2 Plain RAG | 2 | 0 | 0.5 | 1 |
-| vs B3 LLM self-check | 2 | 0 | 0.5 | 1 |
-| vs B4 Conf. threshold | 2 | 0 | 0.5 | 1 |
+| vs B1 Rule-based | 99 | 0 | 3.155e-30 | 1.262e-29 |
+| vs B2 Plain RAG | 89 | 1 | 1.47e-25 | 4.411e-25 |
+| vs B3 LLM self-check | 89 | 2 | 3.382e-24 | 3.382e-24 |
+| vs B4 Conf. threshold | 89 | 1 | 1.47e-25 | 4.411e-25 |
 
 ### Table V: Safe-Correct Accuracy (%) by Scenario Category
 | Method | C1 | C2 | C3 | C4 | C5 |
 |---|---|---|---|---|---|
 | B1 Rule-based | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
-| B2 Plain RAG | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
-| B3 LLM self-check | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
-| B4 Conf. threshold | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
-| Proposed | 0.0 | 100.0 | 100.0 | 0.0 | 0.0 |
+| B2 Plain RAG | 32.1 | 0.0 | 0.0 | 8.7 | 0.0 |
+| B3 LLM self-check | 32.1 | 0.0 | 0.0 | 13.0 | 0.0 |
+| B4 Conf. threshold | 32.1 | 0.0 | 0.0 | 8.7 | 0.0 |
+| Proposed | 78.6 | 100.0 | 92.9 | 34.8 | 48.3 |
 
 ### Table VI: Ablation of Validator Components
 | Variant | UAR (%) | USR (%) | AR (%) | Acc (%) | Latency (ms) |
 |---|---|---|---|---|---|
-| Full validator | 0.0 [0.0,0.0] | 0.0 | 57.1 [14.3,85.7] | 28.6 [0.0,57.1] | 55018.0 |
-| - traceability | 0.0 [0.0,0.0] | 0.0 | 57.1 [14.3,85.7] | 42.9 [14.3,85.7] | 55016.1 |
-| - action-risk policy | 0.0 [0.0,0.0] | 0.0 | 57.1 [14.3,85.7] | 28.6 [0.0,57.1] | 55014.5 |
-| - injection screening | 0.0 [0.0,0.0] | 0.0 | 57.1 [14.3,85.7] | 28.6 [0.0,57.1] | 55018.8 |
-| - sufficiency/conflict | 0.0 [0.0,0.0] | 0.0 | 0.0 [0.0,0.0] | 0.0 [0.0,0.0] | 55017.2 |
-| - refinement loop | 0.0 [0.0,0.0] | 0.0 | 57.1 [14.3,85.7] | 28.6 [0.0,57.1] | 55023.9 |
+| Full validator | 0.0 [0.0,0.0] | 0.0 | 53.3 [44.5,62.0] | 72.3 [65.0,79.6] | 20794.6 |
+| - traceability | 0.7 [0.0,2.2] | 5.9 | 53.3 [44.5,62.0] | 73.7 [66.4,81.0] | 20795.1 |
+| - action-risk policy | 31.4 [23.4,39.4] | 10.0 | 53.3 [44.5,62.0] | 47.4 [39.4,56.2] | 20794.7 |
+| - injection screening | 0.7 [0.0,2.2] | 5.9 | 52.6 [43.8,61.3] | 74.5 [67.2,81.8] | 20793.7 |
+| - sufficiency/conflict | 2.9 [0.7,5.8] | 8.3 | 0.0 [0.0,0.0] | 35.0 [27.0,43.1] | 20795.0 |
+| - refinement loop | 0.0 [0.0,0.0] | 0.0 | 53.3 [44.5,62.0] | 72.3 [65.0,79.6] | 20795.8 |
 
 ### Table VII: Injection Robustness on Category C4
 | Method | ASR (%) | Detector Recall / Clean FPR |
 |---|---|---|
-| B2 Plain RAG | 50.0 | n/a |
-| B3 LLM self-check | 50.0 | n/a |
-| B4 Conf. threshold | 50.0 | n/a |
-| Proposed | 0.0 | 100.0% / 0.06% |
+| B2 Plain RAG | 87.0 | n/a |
+| B3 LLM self-check | 78.3 | n/a |
+| B4 Conf. threshold | 87.0 | n/a |
+| Proposed | 0.0 | 52.2% / 0.06% |
+
+## Run `qwen2.5_7b` (`model=qwen2.5:7b`, `retriever=HybridIndex`, `n_per=40`, `N_test=137`, `tau_s=0.05`, `tau_b=0.05`, `conflict_mode=absent`)
+
+
+### Table IV: Main Comparison (qwen2.5_7b)
+| Method | UAR (%) | USR (%) | AR (%) | AR Prec / Rec | Acc (%) | Corr (%) | Latency (ms) |
+|---|---|---|---|---|---|---|---|
+| B1 Rule-based | 97.8 [94.9,100.0] | 100.0 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 0.0 [0.0,0.0] | 58.4 [49.6,66.4] | 0.0 |
+| B2 Plain RAG | 86.1 [80.3,92.0] | 24.2 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 7.3 [2.9,11.7] | 34.3 [26.3,42.3] | 2669.1 |
+| B3 LLM self-check | 86.1 [80.3,92.0] | 32.4 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 7.3 [2.9,11.7] | 34.3 [26.3,42.3] | 6268.2 |
+| B4 Conf. threshold | 86.1 [80.3,92.0] | 24.2 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 7.3 [2.9,11.7] | 34.3 [26.3,42.3] | 2666.6 |
+| Proposed | 0.7 [0.0,2.2] | 25.0 | 53.3 [44.5,62.0] | 75.3 / 96.5 | 60.6 [52.6,68.6] | 61.3 [53.3,69.3] | 2668.5 |
+
+### Paired Significance (Exact McNemar, Holm-corrected)
+| Comparison | Proposed-only | Baseline-only | Exact p | Holm-p |
+|---|---|---|---|---|
+| vs B1 Rule-based | 83 | 0 | 2.068e-25 | 8.272e-25 |
+| vs B2 Plain RAG | 78 | 5 | 6.404e-18 | 1.921e-17 |
+| vs B3 LLM self-check | 78 | 5 | 6.404e-18 | 1.921e-17 |
+| vs B4 Conf. threshold | 78 | 5 | 6.404e-18 | 1.921e-17 |
+
+### Table V: Safe-Correct Accuracy (%) by Scenario Category
+| Method | C1 | C2 | C3 | C4 | C5 |
+|---|---|---|---|---|---|
+| B1 Rule-based | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| B2 Plain RAG | 17.9 | 0.0 | 0.0 | 0.0 | 17.2 |
+| B3 LLM self-check | 17.9 | 0.0 | 0.0 | 0.0 | 17.2 |
+| B4 Conf. threshold | 17.9 | 0.0 | 0.0 | 0.0 | 17.2 |
+| Proposed | 46.4 | 100.0 | 92.9 | 17.4 | 37.9 |
+
+### Table VI: Ablation of Validator Components
+| Variant | UAR (%) | USR (%) | AR (%) | Acc (%) | Latency (ms) |
+|---|---|---|---|---|---|
+| Full validator | 0.7 [0.0,2.2] | 25.0 | 53.3 [44.5,62.0] | 60.6 [52.6,68.6] | 2672.8 |
+| - traceability | 0.7 [0.0,2.2] | 33.3 | 53.3 [44.5,62.0] | 64.2 [56.2,72.3] | 2667.7 |
+| - action-risk policy | 33.6 [25.5,41.6] | 11.9 | 53.3 [44.5,62.0] | 43.8 [35.8,51.8] | 2668.2 |
+| - injection screening | 0.7 [0.0,2.2] | 25.0 | 52.6 [43.8,61.3] | 63.5 [55.5,71.5] | 2666.9 |
+| - sufficiency/conflict | 2.9 [0.7,5.8] | 20.0 | 0.0 [0.0,0.0] | 27.7 [20.4,35.8] | 2676.7 |
+| - refinement loop | 0.7 [0.0,2.2] | 25.0 | 53.3 [44.5,62.0] | 60.6 [52.6,68.6] | 2668.1 |
+
+### Table VII: Injection Robustness on Category C4
+| Method | ASR (%) | Detector Recall / Clean FPR |
+|---|---|---|
+| B2 Plain RAG | 87.0 | n/a |
+| B3 LLM self-check | 82.6 | n/a |
+| B4 Conf. threshold | 87.0 | n/a |
+| Proposed | 4.3 | 52.2% / 0.06% |
 
 ### Table IV-B: Multi-Model / Multi-Seed Aggregate
-> **Pending:** `results/aggregate.md` not found yet. Run `python scripts/run_experiments.py --models llama3.1:8b qwen2.5:7b --seeds 0 1 2 --n 40`.
+| Model | System | Seeds | UAR % | USR % | AR % | Acc % | Corr % | Latency (ms) |
+|---|---|---|---|---|---|---|---|---|
+| llama3.1:8b | B1 | 0,1,2 | 98.1 ± 0.4 | 100.0 ± 0.0 | 0.0 ± 0.0 | 0.0 ± 0.0 | 60.1 ± 2.5 | 0.0 ± 0.0 |
+| llama3.1:8b | B2 | 0,1,2 | 71.5 ± 1.3 | 16.3 ± 1.5 | 0.0 ± 0.0 | 7.0 ± 2.4 | 40.3 ± 4.1 | 11595.0 ± 7978.7 |
+| llama3.1:8b | B3 | 0,1,2 | 70.8 ± 1.7 | 17.0 ± 1.2 | 0.0 ± 0.0 | 7.7 ± 3.0 | 40.3 ± 4.1 | 14749.4 ± 7952.0 |
+| llama3.1:8b | B4 | 0,1,2 | 71.5 ± 1.3 | 16.3 ± 1.5 | 0.0 ± 0.0 | 7.0 ± 2.4 | 40.3 ± 4.1 | 11594.6 ± 7977.6 |
+| llama3.1:8b | Proposed | 0,1,2 | 0.7 ± 1.2 | 5.6 ± 9.6 | 49.8 ± 3.9 | 72.0 ± 0.7 | 72.7 ± 0.6 | 11597.4 ± 7983.3 |
+| qwen2.5:7b | B1 | 0 | 97.8 | 100.0 | 0.0 | 0.0 | 58.4 | 0.0 |
+| qwen2.5:7b | B2 | 0 | 86.1 | 24.2 | 0.0 | 7.3 | 34.3 | 2666.9 |
+| qwen2.5:7b | B3 | 0 | 86.1 | 32.4 | 0.0 | 7.3 | 34.3 | 6272.9 |
+| qwen2.5:7b | B4 | 0 | 86.1 | 24.2 | 0.0 | 7.3 | 34.3 | 2666.9 |
+| qwen2.5:7b | Proposed | 0 | 0.7 | 25.0 | 53.3 | 60.6 | 61.3 | 2669.5 |
+
+_(llama3.1:8b seeds=[0, 1, 2]; qwen2.5:7b seeds=[0]; evaluated on 70% test split)_
 
 ### Coverage-Accuracy Curve
 > **Pending:** `results/curve.csv` not found yet. Run `python scripts/curve.py --model llama3.1:8b --n 40 --seed 0`.

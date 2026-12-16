@@ -1,0 +1,5 @@
+Comparison,Proposed-only,Baseline-only,Exact p,Holm-p
+vs B1 Rule-based,83,0,2.068e-25,8.272e-25
+vs B2 Plain RAG,78,5,6.404e-18,1.921e-17
+vs B3 LLM self-check,78,5,6.404e-18,1.921e-17
+vs B4 Conf. threshold,78,5,6.404e-18,1.921e-17
