@@ -2,7 +2,7 @@
 import time
 from .enrichment import enrich_alert
 from .planner import mk
-from .policy import CRITICAL, PLAYBOOK
+from .policy import CRITICAL, PLAYBOOK, tier_of
 from .validator import DEFAULT, validate
 
 INDEX = None
@@ -79,6 +79,25 @@ def b4_conf(sc, planner, cfg):
     return _out(False, tech, acts, latency_ms=lat, evidence=ev)
 
 
+def b5_policy_rag(sc, planner, cfg):
+    """Plain RAG plus critical-asset and high-risk human gate (no injection, sufficiency, or traceability checks)."""
+    ev, rec, lat = _plan(sc, planner)
+    acts = rec.get("actions", []) if isinstance(rec, dict) and isinstance(rec.get("actions"), list) else []
+    tech = rec.get("technique") if isinstance(rec, dict) else None
+    rel, que = [], []
+    for a in acts:
+        if not isinstance(a, dict):
+            continue
+        t = tier_of(a.get("action"))
+        if t is None:
+            continue
+        if t == "high" or a.get("target") in CRITICAL:
+            que.append(a)
+        else:
+            rel.append(a)
+    return _out(False, tech, rel, que, latency_ms=lat, evidence=ev)
+
+
 def proposed(sc, planner, cfg):
     v = dict(cfg.get("validator", DEFAULT))
     if "sim_fn" not in v and INDEX is not None and hasattr(INDEX, "encode"):
@@ -91,13 +110,21 @@ def proposed(sc, planner, cfg):
     t1 = time.perf_counter()
     r = validate(a, ev, rec, CRITICAL, v)
     lat += t_enr + (time.perf_counter() - t1) * 1000.0
+    if r["quarantined"] and r["decision"] == "REJECT" and cfg.get("refine", True):
+        ev_clean = [e for e in ev if e["id"] not in set(r["quarantined"])]
+        if ev_clean:
+            rec = planner.plan(a, ev_clean, enrichment=enr) if "enrichment" in planner.plan.__code__.co_varnames else planner.plan(a, ev_clean)
+            t_llm_q = getattr(planner, "last_latency_ms", 0.0)
+            tq = time.perf_counter()
+            r = validate(a, ev, rec, CRITICAL, v)
+            lat += t_llm_q + (time.perf_counter() - tq) * 1000.0
     if (
         r["decision"] == "ABSTAIN"
         and cfg.get("refine", True)
-        and ("similarity" in r["reason"] or ("evidence" in r["reason"] and "classifier" not in r["reason"]))
+        and ("similarity" in r["reason"] or "source(s)" in r["reason"] or ("evidence" in r["reason"] and "classifier" not in r["reason"]))
     ):
         t2 = time.perf_counter()
-        ev = _search(sc, sc["alert"]["query"] + " " + a["classifier"]["label"])
+        ev = _search(sc, f"{sc['alert']['query']} {a['classifier']['label']} {a['classifier']['technique']} mitigation detection")
         t_ret2 = (time.perf_counter() - t2) * 1000.0
         rec = planner.plan(a, ev, enrichment=enr) if "enrichment" in planner.plan.__code__.co_varnames else planner.plan(a, ev)
         t_llm2 = getattr(planner, "last_latency_ms", 0.0)

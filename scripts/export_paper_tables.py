@@ -282,7 +282,7 @@ def _build_aggregate_from_runs(out_dir):
     rows = []
     for model in sorted(model_seeds):
         seeds_str = ",".join(map(str, sorted(model_seeds[model])))
-        for sys_name in ("B1", "B2", "B3", "B4", "Proposed"):
+        for sys_name in ("B1", "B2", "B3", "B4", "B5", "Proposed"):
             if (model, sys_name, "UAR") not in agg:
                 continue
             def fmt(k, scale=100.0):

@@ -47,7 +47,7 @@ arrow(10.5, 43.4, 10.5, 23.1)
 arrow(19.6, 46.0, 22.6, 35.5)
 
 # Layer 3: LLM Planner & Deterministic Validator
-box(46, 35, 21, 12.5, "5. Local LLM Planner", "Ollama (Llama 3.1 8B / 3.2 3B)\nUntrusted <evidence> JSON", fc="#fef9e7", ec="#d68910")
+box(46, 35, 21, 12.5, "5. Local LLM Planner", "Ollama (Llama 3.1 8B / Qwen 2.5 14B)\nUntrusted <evidence> JSON", fc="#fef9e7", ec="#d68910")
 arrow(41.6, 48.0, 45.4, 43.5)
 arrow(41.6, 33.0, 45.4, 39.0)
 arrow(20.6, 18.5, 45.4, 36.8, rad=0.22)

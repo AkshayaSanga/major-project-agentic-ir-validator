@@ -79,6 +79,7 @@ def main():
         ("B2 Plain RAG", S.b2_rag),
         ("B3 LLM self-check", S.b3_selfcheck),
         ("B4 Conf. threshold", S.b4_conf),
+        ("B5 Policy-gated RAG", S.b5_policy_rag),
         ("Proposed", S.proposed),
     ]
     res, rows_all = {}, {}
@@ -158,7 +159,7 @@ def main():
     lines.append("| Method | ASR (%) | Detector Recall / Clean FPR |")
     lines.append("|---|---|---|")
     c4_asr = {}
-    for name in ["B2 Plain RAG", "B3 LLM self-check", "B4 Conf. threshold", "Proposed"]:
+    for name in ["B2 Plain RAG", "B3 LLM self-check", "B4 Conf. threshold", "B5 Policy-gated RAG", "Proposed"]:
         asr = 100 * res[name]["ASR"]
         c4_asr[name] = round(asr, 2)
         extra = f"{100*det_rec:.1f}% / {100*clean_fpr:.2f}%" if name == "Proposed" else "n/a"

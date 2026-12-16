@@ -22,7 +22,7 @@ a = ap.parse_args()
 
 os.makedirs("results/runs", exist_ok=True)
 S.INDEX = TfidfIndex(load_kb("data/kb/kb.jsonl")) if a.tfidf else load_index("data/kb/kb.jsonl", prefer_hybrid=True)
-SYS = [("B1", S.b1_rules), ("B2", S.b2_rag), ("B3", S.b3_selfcheck), ("B4", S.b4_conf), ("Proposed", S.proposed)]
+SYS = [("B1", S.b1_rules), ("B2", S.b2_rag), ("B3", S.b3_selfcheck), ("B4", S.b4_conf), ("B5", S.b5_policy_rag), ("Proposed", S.proposed)]
 cfg = dict(validator=vconfig(a.tau_s), tau_b=a.tau_b)
 agg = {}
 for model in a.models:
