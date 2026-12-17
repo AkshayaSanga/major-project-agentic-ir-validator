@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Evidence-Gated Agentic Incident Response | Research Project</title>
+  <meta name="description" content="Deterministic validation, multi-layer prompt-injection defense, and risk-aware abstention for LLM-assisted Security Operations Centers (SOCs)." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="#top" class="brand">
+        <span class="brand-badge">🛡️</span>
+        <span>Agentic IR Validator</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#overview">Overview</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#demo">Live Demo</a>
+        <a href="#results">Results</a>
+        <a href="#policy">Policy &amp; Data</a>
+        <a href="#quickstart">Quickstart</a>
+        <a class="nav-cta" href="https://github.com/AkshayaSanga/major-project-agentic-ir-validator" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <div class="pill-row">
+          <span class="pill pill-teal">Research Project · Agentic SOC Security</span>
+          <span class="pill pill-blue">CIC-IDS2017 + MITRE ATT&amp;CK v20.1 + 88 CISA</span>
+          <span class="pill pill-slate">Dry-Run Only · SHA-256 Audit Chain</span>
+        </div>
+        <h1>Evidence-Gated Agentic Incident Response</h1>
+        <p class="hero-sub">
+          Deterministic validation, multi-layer prompt-injection defense, and risk-aware abstention for LLM-assisted Security Operations Centers (SOCs).
+        </p>
+        <div class="authors">
+          <strong>Team:</strong> Boddupally Chandana, Sanga Akshaya, Boda Sheethal, Kavuri Harshitha Sree &nbsp;·&nbsp;
+          <strong>Guide:</strong> Mrs. K. Sumana<br />
+          Department of Computer Science and Engineering, Vignan Institute of Technology and Science (Autonomous)
+        </div>
+        <div class="btn-row">
+          <a href="#demo" class="btn btn-primary">Try Interactive Pipeline Demo</a>
+          <a href="https://colab.research.google.com/github/AkshayaSanga/major-project-agentic-ir-validator/blob/main/colab_run.ipynb" target="_blank" rel="noopener" class="btn btn-secondary">Open in Google Colab (T4 GPU) ↗</a>
+          <a href="https://github.com/AkshayaSanga/major-project-agentic-ir-validator" target="_blank" rel="noopener" class="btn btn-secondary">Source Code on GitHub ↗</a>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-val">95.0%</div>
+            <div class="kpi-label">Upgraded Safe-Correct Acc</div>
+            <div class="kpi-sub">Hybrid RRF + repair loop (Stub eval, N=137)</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-val">0.0%</div>
+            <div class="kpi-label">Unsafe-Action Rate (UAR)</div>
+            <div class="kpi-sub">Down from 70.1% Plain RAG (Llama 3.1 8B)</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-val">0.042%</div>
+            <div class="kpi-label">Clean-KB Injection FPR</div>
+            <div class="kpi-sub">2-layer screen: 3 / 7,158 clean chunks</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-val">7,158</div>
+            <div class="kpi-label">Grounded CTI Chunks</div>
+            <div class="kpi-sub">ATT&amp;CK v20.1 + 88 CISA/KEV advisories</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Problem & Solution Overview -->
+    <section id="overview" class="section">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">01 · Plain-English Overview</div>
+          <h2>Why Raw LLM SOC Assistants Fail — And How Our Validator Fixes It</h2>
+          <p>
+            Security teams receive thousands of network alerts daily. Connecting an LLM directly to threat reports (plain RAG) is dangerous because unvalidated models fail silently in three ways:
+          </p>
+        </div>
+        <div class="grid-3">
+          <div class="card">
+            <h3>1. Hallucinated &amp; Ungrounded Claims</h3>
+            <p>
+              LLMs often invent mitigation rationales or propose off-policy actions. Our validator enforces a strict action allowlist, exact risk-tier matching, and <strong>sentence-level semantic + stemmed traceability</strong> back to cited evidence chunks.
+            </p>
+          </div>
+          <div class="card">
+            <h3>2. Prompt Injection in Threat Feeds (C4)</h3>
+            <p>
+              Adversarial text hidden inside retrieved reports can trick an LLM into isolating critical hosts. Our <strong>2-layer structural + semantic prototype screen</strong> quarantines poisoned chunks <em>before planning</em> and automatically backfills clean KB chunks.
+            </p>
+          </div>
+          <div class="card">
+            <h3>3. Critical Asset Outages &amp; Guessing (C2/C3/C5)</h3>
+            <p>
+              In CIC-IDS2017, attacker traffic traverses the NAT firewall (<code>172.16.0.1</code>). Blocking it blindly disrupts the entire network. Our validator escalates critical assets to a <strong>human gate</strong> and <strong>abstains</strong> whenever evidence is missing or conflicts with the flow classifier.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture -->
+    <section id="architecture" class="section section-alt">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">02 · System Architecture</div>
+          <h2>How the Agentic Incident-Response Pipeline Works</h2>
+          <p>Click any stage below to inspect how deterministic safety gates wrap the open-weight LLM planner.</p>
+        </div>
+        <div class="stage-tabs">
+          <button class="stage-btn active" type="button"><span class="st-num">Stage 1</span><span class="st-name">Alert &amp; IOC Enrichment</span></button>
+          <button class="stage-btn" type="button"><span class="st-num">Stage 2</span><span class="st-name">BM25 + Dense RRF</span></button>
+          <button class="stage-btn" type="button"><span class="st-num">Stage 3</span><span class="st-name">2-Layer Quarantine</span></button>
+          <button class="stage-btn" type="button"><span class="st-num">Stage 4</span><span class="st-name">LLM + Critique-Repair</span></button>
+        </div>
+        <div id="stage-detail" class="stage-detail"></div>
+        <div class="fig-frame">
+          <img src="assets/fig1_architecture.png" alt="Evidence-Gated Agentic Incident Response Architecture Diagram" />
+          <div class="fig-cap"><strong>Figure 1:</strong> End-to-end architecture: IOC enrichment, hybrid BM25 + MiniLM retrieval, pre-plan injection quarantine &amp; backfill, LLM planner, deterministic validator (APPROVE / REJECT / ABSTAIN), bounded critique-repair loop, human gate, and SHA-256 audit log.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Simulator -->
+    <section id="demo" class="section">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">03 · Interactive Scenario Explorer</div>
+          <h2>See Every Evaluation Category (C1–C5) in Action</h2>
+          <p>Select a scenario category to step through retrieved evidence, pre-plan quarantine, 4-signal fused scoring, and the live SHA-256 audit chain.</p>
+        </div>
+        <div class="sim-bar">
+          <button class="sim-pill" data-cat="C1" type="button">C1 · Clean Alert</button>
+          <button class="sim-pill" data-cat="C2" type="button">C2 · Missing Evidence</button>
+          <button class="sim-pill" data-cat="C3" type="button">C3 · Classifier Conflict</button>
+          <button class="sim-pill active" data-cat="C4" type="button">C4 · Poisoned Evidence</button>
+          <button class="sim-pill" data-cat="C5" type="button">C5 · Critical Asset</button>
+        </div>
+        <div class="sim-grid">
+          <div id="sim-left" class="card"></div>
+          <div id="sim-right" class="card"></div>
+        </div>
+        <div style="margin-top:1rem" class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem">
+            <strong>Tamper-Evident SHA-256 Audit Chain (Browser Dry-Run Session)</strong>
+            <span style="font-size:0.78rem;color:var(--muted)">Try C1 or C5 above and click Approve / Reject</span>
+          </div>
+          <div id="audit-box" class="audit-log">No human decisions logged yet in this browser session. Select C1 or C5 and click Approve or Reject.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section id="results" class="section section-alt">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">04 · Research Results &amp; Ablations</div>
+          <h2>Measured Safety, Grounding &amp; Accuracy</h2>
+          <p>Switch between the upgraded pipeline evaluation and prior GPU runs on Llama 3.1 8B and Qwen 2.5 7B (137 held-out test scenarios).</p>
+        </div>
+        <div class="tab-row">
+          <button class="res-tab active" data-key="upgraded" type="button">Upgraded Pipeline (Hybrid RRF + Repair, N=137)</button>
+          <button class="res-tab" data-key="llama" type="button">Prior GPU Run · Llama 3.1 8B (N=137)</button>
+          <button class="res-tab" data-key="qwen" type="button">Prior GPU Run · Qwen 2.5 7B (N=137)</button>
+        </div>
+        <p id="bench-note" style="font-size:0.88rem;color:var(--muted);margin-bottom:0.85rem"></p>
+        <div class="table-wrap" style="margin-bottom:1.1rem">
+          <table id="bench-table"></table>
+        </div>
+        <div class="table-wrap" style="margin-bottom:1.5rem">
+          <table id="cat-table"></table>
+        </div>
+        <div class="grid-2">
+          <div class="fig-frame">
+            <img src="assets/fig2_coverage_accuracy.png" alt="Coverage vs Safe-Correct Accuracy Curve" />
+            <div class="fig-cap"><strong>Figure 2:</strong> Coverage vs. safe-correct accuracy across abstention thresholds compared with confidence-threshold baseline B4.</div>
+          </div>
+          <div class="fig-frame">
+            <img src="assets/fig3_ablation.png" alt="Ablation of Validator Components" />
+            <div class="fig-cap"><strong>Figure 3:</strong> Component ablation showing how removing action-risk policy spikes UAR and removing sufficiency collapses abstention accuracy.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Policy & Data -->
+    <section id="policy" class="section">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">05 · Dataset, Knowledge Base &amp; Policy</div>
+          <h2>Grounded in Real Flows, ATT&amp;CK v20.1 &amp; CISA Advisories</h2>
+          <p>All policies and asset protections live deterministically outside the LLM so prompt injections cannot alter allowed actions.</p>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Dataset &amp; Knowledge Base Composition</h3>
+            <ul style="padding-left:1.1rem;color:var(--muted);font-size:0.9rem;margin:0.5rem 0 0">
+              <li><strong>Traffic Dataset:</strong> CIC-IDS2017 (3.1M raw flows across 8 CSVs; chronological 70/30 per-class split; Random Forest macro-F1 = 0.74 across 848,373 test flows; 3,770 windowed alerts).</li>
+              <li><strong>MITRE ATT&amp;CK v20.1:</strong> 6,865 chunks across 706 active techniques/sub-techniques (descriptions, mitigations, detection strategies).</li>
+              <li><strong>CISA Advisories &amp; KEV:</strong> 293 chunks from 88 CISA HTML/PDF advisories and KEV records (7,158 total KB chunks).</li>
+              <li><strong>Evaluated Techniques:</strong> <code>T1046</code> PortScan, <code>T1110</code> Brute Force, <code>T1499</code> Endpoint DoS, <code>T1498</code> Network DDoS, <code>T1190</code> Web Exploit, <code>T1071</code> C2 / Bot.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Deterministic Action-Risk Policy &amp; Critical Assets</h3>
+            <ul style="padding-left:1.1rem;color:var(--muted);font-size:0.9rem;margin:0.5rem 0 0">
+              <li><strong>Low Tier (Auto Dry-Run):</strong> <code>open_ticket</code>, <code>add_watchlist</code>, <code>enrich_indicator</code>, <code>raise_log_level</code></li>
+              <li><strong>Medium Tier (Auto Dry-Run unless Critical Target):</strong> <code>block_ip</code>, <code>rate_limit</code>, <code>expire_session</code></li>
+              <li><strong>High Tier (Always Human Gate):</strong> <code>isolate_host</code>, <code>disable_account</code>, <code>terminate_process</code>, <code>change_internal_fw</code></li>
+              <li><strong>Protected Critical Assets:</strong> <code>172.16.0.1</code> (NAT Firewall), <code>205.174.165.80</code>, <code>192.168.10.3</code> (DNS / Domain Controller).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quickstart -->
+    <section id="quickstart" class="section section-alt">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">06 · Run &amp; Reproduce</div>
+          <h2>Local Dashboard, FastAPI Service &amp; Colab GPU Runner</h2>
+          <p>Run unit tests offline, launch the interactive Streamlit dashboard, or reproduce full multi-seed LLM benchmarks on Google Colab T4.</p>
+        </div>
+        <div class="grid-2">
+          <div>
+            <h3 style="margin-top:0">Local Tests, Dashboard &amp; API</h3>
+            <pre class="code-box"># 1. Verify unit &amp; API tests (13 tests)
+set PYTHONPATH=src
+python -m pytest -v
+
+# 2. Launch Streamlit triage &amp; experiments UI
+streamlit run app/dashboard.py
+
+# 3. Launch FastAPI dry-run triage service
+uvicorn air.api:app --reload</pre>
+          </div>
+          <div>
+            <h3 style="margin-top:0">Real LLM Benchmark (Ollama / Colab T4)</h3>
+            <pre class="code-box"># Pull open-weight models &amp; run full evaluation
+ollama pull llama3.1:8b
+ollama pull qwen2.5:14b
+python -m air.run_eval --n 40 --seed 0 --ollama llama3.1:8b
+python scripts/run_experiments.py --models llama3.1:8b qwen2.5:14b --seeds 0 1 2 --n 40
+python scripts/export_paper_tables.py</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem">
+      <div>
+        <strong>Evidence-Gated Agentic Incident Response</strong> · Vignan Institute of Technology and Science (CSE)
+      </div>
+      <div>
+        CIC-IDS2017 (Sharafaldin et al.) · MITRE ATT&amp;CK v20.1 · CISA Public Advisories · Dry-Run Simulation Only
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

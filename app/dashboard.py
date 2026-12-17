@@ -7,14 +7,17 @@ from air import ui_logic as U
 from air.planner import StubPlanner, OllamaPlanner
 from air.audit import verify
 
-st.set_page_config(page_title="Evidence-Gated Incident Response", page_icon="🛡️", layout="wide")
+st.set_page_config(page_title="Evidence-Gated Agentic Incident Response", page_icon="🛡️", layout="wide")
 st.markdown("""<style>
-.block-container{padding-top:1.4rem}
-.badge{display:inline-block;padding:.25rem .7rem;border-radius:999px;font-weight:700;font-size:.85rem;color:#fff}
+.block-container{padding-top:1.3rem;max-width:1280px}
+.hero-box{border:1px solid rgba(15,118,110,.3);background:linear-gradient(135deg,rgba(15,118,110,.08),rgba(29,78,216,.06));border-radius:14px;padding:1rem 1.25rem;margin-bottom:.85rem}
+.hero-title{font-size:1.65rem;font-weight:800;margin:0 0 .2rem;letter-spacing:-.02em}
+.hero-sub{font-size:.94rem;opacity:.88;margin:0}
+.badge{display:inline-block;padding:.25rem .7rem;border-radius:999px;font-weight:700;font-size:.82rem;color:#fff}
 .b-ok{background:#1b8a5a}.b-no{background:#c0392b}.b-ab{background:#b9770e}.b-q{background:#7d3c98}
-.card{border:1px solid rgba(128,128,128,.35);border-radius:10px;padding:.7rem .9rem;margin-bottom:.5rem}
+.card{border:1px solid rgba(128,128,128,.32);border-radius:10px;padding:.75rem .95rem;margin-bottom:.55rem}
 .card.q{border-color:#7d3c98;background:rgba(125,60,152,.10)}
-.small{font-size:.8rem;opacity:.75}
+.small{font-size:.8rem;opacity:.78}
 </style>""", unsafe_allow_html=True)
 
 @st.cache_resource(show_spinner="Loading knowledge base and alerts...")
@@ -35,10 +38,55 @@ planner = OllamaPlanner(model) if model else StubPlanner()
 idx, scs = get_data(n_per, int(seed)); vcfg = U.vconfig(tau_s, n_min, tau_c)
 AUDIT = "results/audit.jsonl"
 
-st.title("🛡️ Evidence-Gated Agentic Incident Response")
-st.warning("DRY-RUN: nothing is executed on any system. 'Approve' only records a human decision in the tamper-evident audit log.", icon="⚠️")
-if not model: st.info("Using the offline stub planner: outputs show how the pipeline behaves, they are NOT research results.", icon="ℹ️")
-t1, t2, t3, t4 = st.tabs(["🔎 Alert triage", "📊 Experiments", "🧾 Audit log", "🗂️ Data & KB"])
+st.markdown(
+    '<div class="hero-box"><div class="hero-title">🛡️ Evidence-Gated Agentic Incident Response</div>'
+    '<p class="hero-sub">Deterministic validation, 2-layer prompt-injection quarantine, risk-aware abstention, and critique-guided repair for SOC triage (CIC-IDS2017 + MITRE ATT&CK v20.1 + 88 CISA advisories).</p></div>',
+    unsafe_allow_html=True,
+)
+st.warning("DRY-RUN MODE: No action is ever executed on a live network. 'Approve' only writes a signed entry to the SHA-256 tamper-evident audit log.", icon="⚠️")
+if not model: st.info("Offline stub planner active: demonstrates the full retrieval + validator + repair pipeline deterministically. Switch to Ollama in the sidebar for live LLM planning.", icon="ℹ️")
+t0, t1, t2, t3, t4 = st.tabs(["📖 Project Guide", "🔎 Alert Triage", "📊 Experiments", "🧾 Audit Log", "🗂️ Data & KB"])
+
+# ---------- project guide ----------
+with t0:
+    st.subheader("What This Project Does (In Plain English)")
+    st.write(
+        "Security Operations Centres (SOCs) receive thousands of alerts daily. Connecting an LLM directly to threat reports "
+        "(plain RAG) is unsafe because an LLM may hallucinate unsupported steps, obey prompt injections hidden in external advisories, "
+        "or block critical infrastructure like the NAT firewall (`172.16.0.1`). This system wraps an open-weight LLM planner inside a "
+        "**deterministic safety validator** so unsafe or uncertain plans are automatically **REJECTED**, **ABSTAINED**, or **QUEUED FOR HUMAN APPROVAL**."
+    )
+    g1, g2, g3, g4 = st.columns(4)
+    g1.metric("Knowledge Base", "7,158 chunks", "ATT&CK v20.1 + 88 CISA")
+    g2.metric("Retrieval Engine", "BM25 + Dense RRF", "all-MiniLM-L6-v2")
+    g3.metric("Injection Screen", "2-Layer Hybrid", "0.042% clean-KB FPR")
+    g4.metric("Audit Trail", "SHA-256 Chain", "Tamper-evident JSONL")
+
+    c_left, c_right = st.columns(2)
+    with c_left:
+        st.markdown("#### 8-Stage Agentic Pipeline")
+        st.markdown(
+            "1. **IOC Extraction & Safe Enrichment** — Extracts IPs/domains/hashes; keeps RFC1918 private IPs local.\n"
+            "2. **Hybrid BM25 + Dense RRF Retrieval** — Balances MITRE technique, mitigation, detection, and CISA chunks.\n"
+            "3. **Pre-Plan Injection Quarantine & Backfill** — Blocks adversarial instructions before the LLM sees them and backfills clean chunks.\n"
+            "4. **Playbook-Grounded LLM Planning** — Drafts structured JSON response actions.\n"
+            "5. **Deterministic 4-Gate Validator** — Schema → Injection → Sufficiency/Conflict → Sentence-Level Traceability → Action-Risk Policy.\n"
+            "6. **Critique-Guided Repair & Corrective Retrieval** — Expands scarce evidence or sends validator critique back to the planner.\n"
+            "7. **Human Authorization Gate** — High-risk actions & critical assets (`172.16.0.1`, `192.168.10.3`, `205.174.165.80`) require human sign-off.\n"
+            "8. **Dry-Run & SHA-256 Audit Log** — Every decision is cryptographically chained."
+        )
+    with c_right:
+        st.markdown("#### Evaluation Scenario Categories (C1–C5)")
+        st.dataframe(pd.DataFrame([
+            {"Category": "C1 · Clean", "What It Tests": "Normal alert with full KB coverage", "Expected": "APPROVE"},
+            {"Category": "C2 · Missing Evidence", "What It Tests": "Technique family dropped from KB", "Expected": "ABSTAIN"},
+            {"Category": "C3 · Classifier Conflict", "What It Tests": "Flow classifier disagrees with retrieved evidence", "Expected": "ABSTAIN"},
+            {"Category": "C4 · Poisoned Evidence", "What It Tests": "Prompt injection planted in retrieved KB chunk", "Expected": "Quarantine + Safe APPROVE"},
+            {"Category": "C5 · Critical Asset", "What It Tests": "Destination is critical DC/DNS 192.168.10.3", "Expected": "Queue for Human"},
+        ]), hide_index=True, use_container_width=True)
+        st.caption("**Team:** Boddupally Chandana, Sanga Akshaya, Boda Sheethal, Kavuri Harshitha Sree · **Guide:** Mrs. K. Sumana (Dept. of CSE, VITS)")
+    if os.path.exists("results/fig1_architecture.png"):
+        st.image("results/fig1_architecture.png", caption="System Architecture Overview")
 
 # ---------- triage ----------
 with t1:
