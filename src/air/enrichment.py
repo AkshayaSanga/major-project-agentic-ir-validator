@@ -1,5 +1,5 @@
-"""Alert IOC extraction, RFC1918 private-range tagging, and offline reputation enrichment (Paper Section IV-A & IV-B)."""
-import ipaddress, json, os, re
+"""Alert IOC extraction, RFC1918 private-range tagging, offline snapshot & optional opt-in live threat-intel enrichment."""
+import ipaddress, json, os, re, urllib.request
 from .policy import CRITICAL
 
 _IP_RX = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
@@ -62,9 +62,42 @@ def extract_iocs(alert):
     }
 
 
-def enrich_iocs(iocs, rep_path=None, critical=CRITICAL):
-    """Look up ONLY external indicators in the local reputation snapshot; tag private/critical assets."""
+def _live_ip_lookup(ip_str, timeout=3.0):
+    """Optional opt-in external IP reputation lookup via AbuseIPDB or VirusTotal when API key env vars are set."""
+    abuse_key = os.environ.get("ABUSEIPDB_API_KEY", "").strip()
+    if abuse_key:
+        try:
+            url = f"https://api.abuseipdb.com/api/v2/check?ipAddress={ip_str}&maxAgeInDays=90"
+            req = urllib.request.Request(url, headers={"Key": abuse_key, "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.loads(resp.read()).get("data", {})
+            score = int(data.get("abuseConfidenceScore", 0))
+            verdict = "malicious" if score >= 50 else ("suspicious" if score >= 15 else "benign")
+            return {"verdict": verdict, "confidence": round(score / 100.0, 2), "source": "AbuseIPDB-live", "tags": [f"reports:{data.get('totalReports', 0)}"]}
+        except Exception:
+            pass
+    vt_key = os.environ.get("VT_API_KEY", "").strip()
+    if vt_key:
+        try:
+            url = f"https://www.virustotal.com/api/v3/ip_addresses/{ip_str}"
+            req = urllib.request.Request(url, headers={"x-apikey": vt_key, "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                stats = json.loads(resp.read()).get("data", {}).get("attributes", {}).get("last_analysis_stats", {})
+            mal = int(stats.get("malicious", 0))
+            susp = int(stats.get("suspicious", 0))
+            tot = max(1, sum(int(v) for v in stats.values()))
+            verdict = "malicious" if mal >= 3 else ("suspicious" if (mal + susp) >= 1 else "benign")
+            return {"verdict": verdict, "confidence": round(min(1.0, (mal + 0.5 * susp) / min(10, tot)), 2), "source": "VirusTotal-live", "tags": [f"mal:{mal}"]}
+        except Exception:
+            pass
+    return None
+
+
+def enrich_iocs(iocs, rep_path=None, critical=CRITICAL, live=False):
+    """Look up ONLY external indicators in local snapshot (and optional live feeds if live=True); tag private/critical assets."""
     snap = _load_snapshot(rep_path)
+    use_live = bool(live or os.environ.get("AIR_LIVE_THREAT_INTEL") == "1")
+    live_hits = 0
     reputation = []
     skipped_private = []
     for ip in iocs.get("private_ips", []):
@@ -75,7 +108,13 @@ def enrich_iocs(iocs, rep_path=None, critical=CRITICAL):
             "lookup_skipped": True,
         })
     for ip in iocs.get("external_ips", []):
-        hit = snap.get("ips", {}).get(ip)
+        hit = None
+        if use_live:
+            hit = _live_ip_lookup(ip)
+            if hit:
+                live_hits += 1
+        if not hit:
+            hit = snap.get("ips", {}).get(ip)
         if hit:
             reputation.append({
                 "indicator": ip,
@@ -120,9 +159,10 @@ def enrich_iocs(iocs, rep_path=None, critical=CRITICAL):
         })
     mal = [r["indicator"] for r in reputation if r["verdict"] in ("malicious", "suspicious")]
     crit = [x["indicator"] for x in skipped_private if x["critical_asset"]] + [r["indicator"] for r in reputation if r.get("critical_asset")]
+    live_note = f", live_hits={live_hits}" if use_live else ""
     summary = (
         f"private={len(skipped_private)} (critical={crit}), "
-        f"external_checked={len(reputation)}, flagged={mal or 'none'}"
+        f"external_checked={len(reputation)}{live_note}, flagged={mal or 'none'}"
     )
     return {
         "iocs": iocs,
@@ -130,9 +170,11 @@ def enrich_iocs(iocs, rep_path=None, critical=CRITICAL):
         "reputation": reputation,
         "critical_hits": crit,
         "flagged_indicators": mal,
+        "live_enabled": use_live,
+        "live_hits": live_hits,
         "summary": summary,
     }
 
 
-def enrich_alert(alert, rep_path=None, critical=CRITICAL):
-    return enrich_iocs(extract_iocs(alert), rep_path=rep_path, critical=critical)
+def enrich_alert(alert, rep_path=None, critical=CRITICAL, live=False):
+    return enrich_iocs(extract_iocs(alert), rep_path=rep_path, critical=critical, live=live)

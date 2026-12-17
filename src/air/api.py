@@ -41,6 +41,7 @@ class AlertRequest(BaseModel):
     classifier: ClassifierSignal = Field(default_factory=ClassifierSignal)
     model: Optional[str] = None
     k: int = Field(default=6, ge=1, le=12)
+    live_intel: bool = False
 
 
 class ApprovalRequest(BaseModel):
@@ -70,7 +71,7 @@ def triage(req: AlertRequest):
     alert = req.model_dump()
     if not alert.get("query"):
         alert["query"] = alert["summary"]
-    enrichment = enrich_alert(alert)
+    enrichment = enrich_alert(alert, live=req.live_intel)
     idx = _get_index()
     S.INDEX = idx
     planner = OllamaPlanner(req.model) if req.model else StubPlanner()

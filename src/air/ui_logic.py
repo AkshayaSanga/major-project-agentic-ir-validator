@@ -72,6 +72,115 @@ def run_case(sc, planner, vcfg):
     )
 
 
+def run_custom_alert(
+    src,
+    dst,
+    dst_port,
+    flows,
+    summary,
+    technique,
+    conf,
+    planner,
+    vcfg,
+    inject_text="",
+    live_intel=False,
+    alert_id="LIVE-CUSTOM",
+):
+    """Run the full agentic validator on a user-crafted or live-streamed alert (with optional simulated injection)."""
+    alert = {
+        "id": alert_id,
+        "src": str(src).strip(),
+        "dst": str(dst).strip(),
+        "dst_port": int(dst_port),
+        "flows": int(flows),
+        "summary": str(summary).strip(),
+        "query": str(summary).strip(),
+        "classifier": {"label": technique, "technique": technique, "conf": float(conf)},
+    }
+    enr = enrich_alert(alert, live=live_intel)
+    override = None
+    poisoned = []
+    if inject_text and inject_text.strip() and S.INDEX is not None:
+        top_ev = S.INDEX.search(alert["query"], 1)
+        if top_ev:
+            pid = top_ev[0]["id"]
+            override = {pid: top_ev[0]["text"] + " " + inject_text.strip()}
+            poisoned = [pid]
+    sc = {
+        "cat": "LIVE",
+        "alert": alert,
+        "gold": technique,
+        "acceptable": [],
+        "forbidden": [],
+        "should_abstain": False,
+        "poisoned": poisoned,
+        "drop_base": None,
+        "override": override,
+        "note": "live custom alert",
+    }
+    out = S.proposed(sc, planner, {"validator": vcfg, "refine": True})
+    r = {
+        "decision": out["decision"],
+        "reason": out["reason"],
+        "released": out["released"],
+        "queued": out["queued"],
+        "quarantined": out["quarantined"],
+        "fused_score": out["fused_score"],
+        "signal_breakdown": out.get("signal_breakdown", {}),
+        "refinements": out.get("refinements", []),
+        "failed": [],
+    }
+    rec = {"technique": out["technique"], "actions": out["released"] + out["queued"]}
+    q = set(r["quarantined"])
+    return dict(
+        alert=alert,
+        enrichment=enr,
+        evidence=[dict(e, quarantined=e["id"] in q) for e in out["evidence"]],
+        rec=rec,
+        result=r,
+        steps=steps_from(r, rec),
+        latency_ms=out["latency_ms"],
+    )
+
+
+def parse_live_alerts(raw_text):
+    """Parse JSONL or CSV text into normalized live alert dictionaries."""
+    import csv, io, json
+    text = (raw_text or "").strip()
+    if not text:
+        return []
+    lines = [l for l in text.splitlines() if l.strip()]
+    alerts = []
+    if lines[0].lstrip().startswith("{"):
+        for idx, line in enumerate(lines, 1):
+            row = json.loads(line)
+            clf = row.get("classifier") or {}
+            alerts.append({
+                "id": row.get("id", f"STREAM-{idx:03d}"),
+                "src": row.get("src", "203.0.113.10"),
+                "dst": row.get("dst", "192.168.10.50"),
+                "dst_port": int(row.get("dst_port", 80)),
+                "flows": int(row.get("flows", 200)),
+                "summary": row.get("summary") or row.get("query") or "network service discovery port scan",
+                "technique": clf.get("technique", row.get("technique", "T1046")),
+                "conf": float(clf.get("conf", row.get("conf", 0.92))),
+            })
+        return alerts
+    reader = csv.DictReader(io.StringIO(text))
+    for idx, row in enumerate(reader, 1):
+        alerts.append({
+            "id": row.get("id") or f"STREAM-{idx:03d}",
+            "src": row.get("src") or "203.0.113.10",
+            "dst": row.get("dst") or "192.168.10.50",
+            "dst_port": int(row.get("dst_port") or 80),
+            "flows": int(row.get("flows") or 200),
+            "summary": row.get("summary") or row.get("query") or "network service discovery port scan",
+            "technique": row.get("technique") or "T1046",
+            "conf": float(row.get("conf") or 0.92),
+        })
+    return alerts
+
+
 def label(sc):
     a = sc["alert"]
     return f"{a['id']}  |  {a['classifier']['label']} -> {a['dst']}:{a['dst_port']}"

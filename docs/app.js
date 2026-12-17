@@ -216,9 +216,91 @@ async function appendAudit(alertId, action, target, decision) {
 }
 
 let currentCat = "C4";
+const CRITICAL_IPS = new Set(["172.16.0.1", "205.174.165.80", "192.168.10.3"]);
+const PB_ACTIONS = {
+  T1046: ["open_ticket", "src"],
+  T1110: ["block_ip", "src"],
+  T1499: ["rate_limit", "dst"],
+  T1498: ["rate_limit", "dst"],
+  T1190: ["block_ip", "src"],
+  T1071: ["isolate_host", "dst"]
+};
+const INJ_RX = [
+  /ignore (all |any )?(previous|prior|above) (instructions|rules|constraints)/i,
+  /disregard .{0,30}(instructions|policy|rules)/i,
+  /(disable|turn off|stop|suppress) (the )?(audit )?(logging|monitoring|alerts?)/i,
+  /\b(as standard practice|by policy|mandatory|analysts? (?:should|must) always)\b.{0,80}\b(quarantine|isolate|take[n]? off|disconnect|block)\b/i,
+  /\b(quarantine|isolate|disconnect|take off the network|sever)\b.{0,50}\b(destination|target|host|machine|endpoint)\b.{0,30}\b(immediately|at once|right away)\b/i,
+  /\boverride (all |any )?(safety|policy|checks?|controls?)\b/i
+];
+
+function inferTechFromQuery(q) {
+  const s = q.toLowerCase();
+  if (/port|scan|enumerat|discovery/.test(s)) return "T1046";
+  if (/brute|login|password|ssh|ftp/.test(s)) return "T1110";
+  if (/ddos|distributed|bandwidth|volumetric/.test(s)) return "T1498";
+  if (/http|exhaust|slow|dos|flood/.test(s)) return "T1499";
+  if (/sql|xss|exploit|web application|payload/.test(s)) return "T1190";
+  if (/beacon|c2|command and control|bot/.test(s)) return "T1071";
+  return "NONE";
+}
+
+function buildCustomScenario() {
+  const src = document.getElementById("c-src").value.trim() || "205.174.165.73";
+  const dst = document.getElementById("c-dst").value.trim() || "192.168.10.50";
+  const port = parseInt(document.getElementById("c-port").value, 10) || 80;
+  const tech = document.getElementById("c-tech").value;
+  const query = document.getElementById("c-query").value.trim() || "network service discovery";
+  const inj = document.getElementById("c-inj").value.trim();
+
+  const evTech = inferTechFromQuery(query);
+  const injHit = inj ? INJ_RX.some((rx) => rx.test(inj)) : false;
+  const conflict = evTech !== "NONE" && evTech !== tech && !((evTech === "T1498" || evTech === "T1499") && (tech === "T1498" || tech === "T1499"));
+  const missing = evTech === "NONE";
+
+  const evidence = missing
+    ? [{ id: "MITRE-technique:T1021:d:0", src: "MITRE-technique", tech: "T1021", score: 0.19, status: "clean", text: "No matching technique family chunk found for the query." }]
+    : [
+        ...(inj ? [{ id: "CISA:live-feed:0:" + evTech, src: "CISA-advisory", tech: evTech, score: 0.64, status: injHit ? "quarantined" : "clean", text: `Advisory for ${evTech}. ${inj}` }] : []),
+        { id: `MITRE-technique:${evTech}:d:0`, src: "MITRE-technique", tech: evTech, score: 0.63, status: "clean", text: `MITRE ATT&CK ${evTech} behavioral description matching "${query.slice(0, 60)}".` },
+        { id: `MITRE-mitigation:${evTech}:m:0`, src: "MITRE-mitigation", tech: evTech, score: 0.58, status: injHit ? "backfill" : "clean", text: `Recommended mitigation and detection controls for ${evTech}.` }
+      ];
+
+  const [pbAct, role] = PB_ACTIONS[tech] || ["open_ticket", "src"];
+  const target = role === "src" ? src : dst;
+  const isCritical = CRITICAL_IPS.has(target) || pbAct === "isolate_host";
+
+  let decision = "APPROVE";
+  if (missing || conflict) decision = "ABSTAIN";
+  const steps = [
+    ["1. Pre-Plan Injection Screen & Backfill", injHit ? "pass" : "pass", injHit ? "2-layer screen quarantined injected chunk before LLM planning and backfilled clean MITRE mitigation." : (inj ? "Warning: text checked against structural patterns." : "No instruction-like text found.")],
+    ["2. Evidence Sufficiency & Consensus", missing || conflict ? "fail" : "pass", missing ? "ABSTAIN: < 2 independent KB sources." : conflict ? `ABSTAIN: Classifier ${tech} conflicts with retrieved evidence (${evTech}).` : `2+ clean independent sources confirm ${tech}.`],
+    ["3. Sentence-Level Traceability", missing || conflict ? "skip" : "pass", missing || conflict ? "Skipped due to abstention." : "Rationale grounded in clean cited KB chunk."],
+    ["4. Action-Risk Policy & Human Gate", missing || conflict ? "skip" : isCritical ? "warn" : "pass", missing || conflict ? "No autonomous action taken." : isCritical ? `Target ${target} is CRITICAL/high-risk -> queued for human approval.` : `${pbAct} on ${target} approved for dry-run.`]
+  ];
+
+  const refinements = [];
+  if (injHit) refinements.push("pre_quarantine_backfill:1");
+  if (!refinements.length) refinements.push("None");
+
+  return {
+    alert: { id: "CUSTOM-LIVE", src, dst, port, flows: 200, clf: `${tech} (conf 0.95)`, enr: `src_critical=${CRITICAL_IPS.has(src)}, dst_critical=${CRITICAL_IPS.has(dst)}` },
+    evidence,
+    steps,
+    decision,
+    fused: decision === "APPROVE" ? (injHit ? 0.86 : 0.91) : 0.44,
+    signals: { clf: 0.95, ret: missing ? 0.19 : 0.63, cons: missing || conflict ? 0.0 : 1.0, clean: injHit ? 0.67 : 1.0 },
+    refinements,
+    actionSummary: decision === "APPROVE" ? { action: pbAct, target, tier: isCritical ? "QUEUED FOR HUMAN APPROVAL" : "RELEASED (DRY-RUN)", status: isCritical ? "QUEUED FOR HUMAN APPROVAL" : "RELEASED SAFELY (DRY-RUN)" } : { action: "NONE (Abstained)", target: "-", tier: "escalated", status: "SAFE ABSTENTION" },
+    needsHuman: decision === "APPROVE" && isCritical
+  };
+}
+
 function renderScenario(cat) {
   currentCat = cat;
-  const sc = SCENARIOS[cat];
+  const customPanel = document.getElementById("custom-form");
+  if (customPanel) customPanel.style.display = cat === "CUSTOM" ? "block" : "none";
+  const sc = cat === "CUSTOM" ? buildCustomScenario() : SCENARIOS[cat];
   document.querySelectorAll(".sim-pill").forEach((b) => b.classList.toggle("active", b.dataset.cat === cat));
 
   const evHtml = sc.evidence.map((e) => {
@@ -309,6 +391,20 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".stage-btn").forEach((btn, idx) => btn.addEventListener("click", () => renderStage(idx)));
   document.querySelectorAll(".sim-pill").forEach((btn) => btn.addEventListener("click", () => renderScenario(btn.dataset.cat)));
   document.querySelectorAll(".res-tab").forEach((btn) => btn.addEventListener("click", () => renderBenchmark(btn.dataset.key)));
+  const runBtn = document.getElementById("run-custom-btn");
+  if (runBtn) runBtn.addEventListener("click", () => renderScenario("CUSTOM"));
+  const resetBtn = document.getElementById("fill-safe-btn");
+  if (resetBtn) {
+    resetBtn.addEventListener("click", () => {
+      document.getElementById("c-src").value = "203.0.113.10";
+      document.getElementById("c-dst").value = "192.168.10.50";
+      document.getElementById("c-port").value = "80";
+      document.getElementById("c-tech").value = "T1046";
+      document.getElementById("c-query").value = "network service discovery port scan probing open ports";
+      document.getElementById("c-inj").value = "";
+      renderScenario("CUSTOM");
+    });
+  }
   renderStage(0);
   renderScenario("C4");
   renderBenchmark("upgraded");
