@@ -19,6 +19,7 @@
       </a>
       <nav class="nav-links">
         <a href="#overview">Overview</a>
+        <a href="#novelty">What's New</a>
         <a href="#architecture">Architecture</a>
         <a href="#demo">Live Demo</a>
         <a href="#results">Results</a>
@@ -105,6 +106,53 @@
             <p>
               In CIC-IDS2017, attacker traffic traverses the NAT firewall (<code>172.16.0.1</code>). Blocking it blindly disrupts the entire network. Our validator escalates critical assets to a <strong>human gate</strong> and <strong>abstains</strong> whenever evidence is missing or conflicts with the flow classifier.
             </p>
+          </div>
+        </div>
+
+        <!-- Research Novelty & Related Work Comparison -->
+        <div id="novelty" style="margin-top:2.4rem">
+          <div class="sec-head" style="margin-bottom:1.15rem">
+            <div class="sec-kicker">Research Novelty · What Is New vs Existing Work</div>
+            <h2>How Our Project Improves on Existing SOC Systems</h2>
+            <p>In simple words, existing tools either follow rigid rules or trust an LLM blindly. Here is what is <strong>new</strong> in our project:</p>
+          </div>
+          <div class="table-wrap" style="margin-bottom:1.25rem">
+            <table>
+              <thead>
+                <tr>
+                  <th>Security Challenge</th>
+                  <th>Existing Systems (Rules / Plain RAG / Self-Check)</th>
+                  <th>What Is New in Our Project (Proposed)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Threat Evidence Retrieval</strong></td>
+                  <td>Single-method keyword or dense search; misses multi-source proof.</td>
+                  <td><span class="tag t-bf">NEW</span> <strong>Hybrid Okapi BM25 + MiniLM Dense RRF</strong> with source-balanced ATT&amp;CK + CISA selection.</td>
+                </tr>
+                <tr>
+                  <td><strong>Prompt Injection in Threat Feeds</strong></td>
+                  <td>No check, or LLM self-check easily tricked (78%–87% attack success).</td>
+                  <td><span class="tag t-q">NEW</span> <strong>Pre-Plan 2-Layer Quarantine + Clean Backfill</strong> blocks attacks before the LLM reads them (0% ASR).</td>
+                </tr>
+                <tr>
+                  <td><strong>Missing or Conflicting Evidence</strong></td>
+                  <td>Forces a guess every time, causing wrong or dangerous actions.</td>
+                  <td><span class="tag t-ab">NEW</span> <strong>Risk-Aware <code>ABSTAIN</code> Gate</strong> refuses to guess when sources are missing (C2) or conflict (C3).</td>
+                </tr>
+                <tr>
+                  <td><strong>Hallucinated Reasons &amp; Errors</strong></td>
+                  <td>Accepts paraphrased/invented rationales or drops valid plans.</td>
+                  <td><span class="tag t-ok">NEW</span> <strong>Sentence-Level Traceability + Critique-Repair Loop</strong> sends exact errors back for self-repair.</td>
+                </tr>
+                <tr>
+                  <td><strong>Critical Server Protection &amp; Proof</strong></td>
+                  <td>Blindly blocks NAT gateway <code>172.16.0.1</code>; plain unverified logs.</td>
+                  <td><span class="tag t-ok">NEW</span> <strong>External Policy + Human Gate + SHA-256 Hash Chain</strong> with zero-leakage RFC1918 enrichment.</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
       </div>

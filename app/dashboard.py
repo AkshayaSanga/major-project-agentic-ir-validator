@@ -178,6 +178,14 @@ with t0:
         st.caption("**Team:** Boddupally Chandana, Sanga Akshaya, Boda Sheethal, Kavuri Harshitha Sree · **Guide:** Mrs. K. Sumana (Dept. of CSE, VITS)")
     if os.path.exists("results/fig1_architecture.png"):
         st.image("results/fig1_architecture.png", caption="System Architecture Overview")
+    st.markdown("#### What Is New in Our Project (Novelty vs Existing Systems)")
+    st.dataframe(pd.DataFrame([
+        {"Area": "Retrieval", "Existing Systems": "Plain TF-IDF or single dense search", "Our Novelty": "Hybrid Okapi BM25 + MiniLM RRF with source diversity"},
+        {"Area": "Prompt Injection", "Existing Systems": "No screen or LLM self-check (78–87% ASR)", "Our Novelty": "Pre-plan 2-layer quarantine + clean KB backfill (0% ASR)"},
+        {"Area": "Uncertainty", "Existing Systems": "Forces a guess on missing/conflicting info", "Our Novelty": "Evidence-sufficiency & consensus ABSTAIN gate"},
+        {"Area": "Self-Correction", "Existing Systems": "Single-shot generation with raw rejection", "Our Novelty": "Sentence-level traceability + validator critique-repair loop"},
+        {"Area": "Safety & Audit", "Existing Systems": "Blindly blocks NAT firewall; mutable logs", "Our Novelty": "External policy + critical-asset human gate + SHA-256 chain"},
+    ]), hide_index=True, use_container_width=True)
 
 # ---------- live custom tester & stream ----------
 with t_live:

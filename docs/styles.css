@@ -494,6 +494,10 @@ th, td {
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
+#novelty th, #novelty td {
+  white-space: normal;
+  vertical-align: top;
+}
 th {
   background: var(--surface-alt);
   font-weight: 700;

@@ -17,13 +17,24 @@ Security operations centres (SOCs) receive more alerts than analysts can investi
 
 ---
 
-## Section I: Introduction — Contribution Bullet 3 (Release Plan)
-- An evaluation set of CIC-IDS2017-derived alerts plus **195** scenario instances (**58** development, **137** test) covering clean, missing-evidence, conflicting-evidence, poisoned-evidence and critical-asset cases. **The full source code, knowledge-base builders, scenario generators, evaluation scripts, and cached experiment results are publicly released at `https://github.com/AkshayaSanga/major-project-agentic-ir-validator` (excluding raw CIC-IDS2017 CSVs, which are obtained directly from the dataset authors under their academic research licence).**
+## Section I: Introduction — Clear Novelty & Contributions (Plain-English Summary)
+- **What is new in our project?** Existing SOC automation either relies on rigid rule-based playbooks (which blindly block critical network gateways) or plain Retrieval-Augmented Generation (RAG) LLMs (which can hallucinate actions, obey prompt injections hidden inside threat reports, and guess even when evidence is missing). Our system introduces a **deterministic, evidence-gated validation wrapper** around the LLM planner so every automated recommendation is **grounded, injection-screened, policy-checked, and auditable** before execution.
+- **Core Novelty Pillars:**
+  1. **Pre-Plan 2-Layer Injection Quarantine & Clean Backfill:** Unlike reactive post-generation filters, our screen combines structural/imperative rules with a semantic prototype margin detector to quarantine poisoned CTI chunks *before* the LLM reads them, and automatically backfills clean evidence from the knowledge base.
+  2. **Risk-Aware Abstention (`ABSTAIN`):** Instead of forcing a guess on zero-day gaps (`C2`) or classifier-evidence conflicts (`C3`), the validator abstains whenever independent source coverage or cross-signal consensus fails.
+  3. **Critique-Guided Agentic Repair & Sentence-Level Traceability:** Recoverable validation failures feed structured critiques back to the planner for bounded self-repair, while sentence-level semantic and stemmed lexical grounding eliminates false rejections on paraphrased rationales.
+  4. **Deterministic Action-Risk Policy & Tamper-Evident Audit Chain:** High-risk actions (`isolate_host`, `disable_account`) and protected infrastructure (`172.16.0.1`, `192.168.10.3`) are enforced outside the LLM and queued for human approval, with every decision chained via SHA-256.
+- **Public Reproducible Benchmark:** An evaluation set of CIC-IDS2017-derived alerts plus **195** scenario instances (**58** development, **137** test) covering clean, missing-evidence, conflicting-evidence, poisoned-evidence and critical-asset cases. **The full source code, knowledge-base builders, scenario generators, evaluation scripts, live Streamlit/FastAPI apps, and interactive GitHub Pages demo (`https://akshayasanga.github.io/major-project-agentic-ir-validator/`) are publicly released at `https://github.com/AkshayaSanga/major-project-agentic-ir-validator` (excluding raw CIC-IDS2017 CSVs, which are obtained directly from the dataset authors under their academic research licence).**
 
 ---
 
-## Section II.D: Positioning (Filled)
-To our knowledge, prior CTI-grounded response generation work (e.g., [1]) evaluates answer quality and relevance, whereas deterministic post-generation gating over unsafe actions, injected CTI text, and risk-calibrated abstention remains largely unmeasured in end-to-end SOC pipelines.
+## Section II.D: Related Work Comparison & Novelty Positioning (Filled)
+In plain terms, prior work in Security Operations falls into three groups, each leaving a critical safety gap that our architecture resolves:
+1. **Static Rule-Based SOAR Playbooks:** Traditional rule engines map alert labels directly to firewall blocks (`B1`). They are fast, but cannot verify threat reports and blindly disrupt critical infrastructure (e.g., blocking the NAT firewall `172.16.0.1` in `97.8%` of CIC-IDS2017 alerts).
+2. **CTI-Grounded Plain RAG Assistants (e.g., [1]):** Prior LLM-for-SOC systems retrieve MITRE ATT&CK / CISA context and evaluate answer relevance, but assume retrieved text is trustworthy and never refuse to answer. As a result, plain RAG (`B2`) suffers `70.1%–86.1%` unsafe actions and `87.0%` prompt-injection attack success when a threat feed is poisoned.
+3. **LLM Self-Check & Confidence Thresholding:** Asking the same LLM to audit itself (`B3`) or thresholding raw similarity (`B4`) still misses indirect prompt injections (`78.3%–82.6%` ASR) and cannot detect classifier-vs-evidence conflicts.
+
+**Our Novelty:** To our knowledge, our system is the first open-weight, dry-run SOC pipeline to unify **(a)** hybrid BM25 + dense RRF retrieval with privacy-preserving RFC1918 enrichment, **(b)** pre-planning 2-layer prompt-injection quarantine with clean KB backfill, **(c)** deterministic evidence-sufficiency abstention and sentence-level traceability, **(d)** validator-critique agentic repair, and **(e)** externalized action-risk gating backed by a tamper-evident SHA-256 audit log.
 
 ---
 
