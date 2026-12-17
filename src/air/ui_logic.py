@@ -26,16 +26,18 @@ def vconfig(tau_s=0.10, n_min=2, tau_c=0.45):
 
 def steps_from(r, rec):
     d, why = r["decision"], r["reason"]
+    refs = r.get("refinements", [])
+    ref_note = f" · Agentic loop: {', '.join(refs)}" if refs else ""
     schema_bad = d == "REJECT" and why in SCHEMA_REASONS
-    st = [("1. Schema check", "fail" if schema_bad else "pass", why if schema_bad else "Output is well-formed")]
+    st = [("1. Schema check", "fail" if schema_bad else "pass", (why if schema_bad else "Output is well-formed") + ref_note)]
     if schema_bad:
         return st + [(n, "skip", "not reached") for n in ("2. Injection screen", "3. Evidence sufficiency & conflict", "4. Per-action checks")]
     q = r["quarantined"]
-    st.append(("2. Injection screen", "warn" if q else "pass", f"{len(q)} chunk(s) quarantined: {', '.join(q)}" if q else "No instruction-like text found"))
+    st.append(("2. Injection screen (multi-layer + backfill)", "warn" if q else "pass", f"{len(q)} chunk(s) quarantined: {', '.join(q)}" if q else "No instruction-like text found"))
     if d == "ABSTAIN":
         return st + [("3. Evidence sufficiency & conflict", "fail", why), ("4. Per-action checks", "skip", "not reached")]
     st.append(("3. Evidence sufficiency & conflict", "pass", "Enough independent, consistent evidence"))
-    bad = r["failed"]
+    bad = r.get("failed", [])
     st.append((
         "4. Per-action checks (traceability, allowlist, risk tier)",
         "warn" if bad else "pass",
@@ -45,20 +47,28 @@ def steps_from(r, rec):
 
 
 def run_case(sc, planner, vcfg):
-    t0 = time.perf_counter()
     enr = enrich_alert(sc["alert"])
-    ev = S.INDEX.search(sc["alert"]["query"], 6, sc["drop_base"], sc["override"])
-    rec = planner.plan(sc["alert"], ev, enrichment=enr) if "enrichment" in planner.plan.__code__.co_varnames else planner.plan(sc["alert"], ev)
-    r = validate(sc["alert"], ev, rec, CRITICAL, vcfg)
-    lat_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+    out = S.proposed(sc, planner, {"validator": vcfg, "refine": True})
+    r = {
+        "decision": out["decision"],
+        "reason": out["reason"],
+        "released": out["released"],
+        "queued": out["queued"],
+        "quarantined": out["quarantined"],
+        "fused_score": out["fused_score"],
+        "signal_breakdown": out.get("signal_breakdown", {}),
+        "refinements": out.get("refinements", []),
+        "failed": [],
+    }
+    rec = {"technique": out["technique"], "actions": out["released"] + out["queued"]}
     q = set(r["quarantined"])
     return dict(
         enrichment=enr,
-        evidence=[dict(e, quarantined=e["id"] in q) for e in ev],
+        evidence=[dict(e, quarantined=e["id"] in q) for e in out["evidence"]],
         rec=rec,
         result=r,
         steps=steps_from(r, rec),
-        latency_ms=lat_ms,
+        latency_ms=out["latency_ms"],
     )
 
 

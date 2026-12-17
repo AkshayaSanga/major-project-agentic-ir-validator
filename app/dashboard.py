@@ -66,6 +66,15 @@ with t1:
         for name, status, detail in case["steps"]: st.markdown(f"{icon[status]} **{name}**  \n<span class='small'>{detail}</span>", unsafe_allow_html=True)
         d = r["decision"]; klass = {"APPROVE": "b-ok", "REJECT": "b-no", "ABSTAIN": "b-ab"}[d]
         st.markdown(f'### Decision: <span class="badge {klass}">{d}</span> · Fused score: `{r.get("fused_score", 0.0):.3f}` · `{case["latency_ms"]} ms`', unsafe_allow_html=True)
+        sb = r.get("signal_breakdown", {})
+        if sb:
+            scols = st.columns(4)
+            scols[0].metric("Classifier", f"{sb.get('classifier_conf', 0):.2f}")
+            scols[1].metric("Retrieval", f"{sb.get('retrieval_score', 0):.2f}")
+            scols[2].metric("Consensus", f"{sb.get('source_consensus', 0):.2f}")
+            scols[3].metric("Cleanliness", f"{sb.get('evidence_cleanliness', 1):.2f}")
+        if r.get("refinements"):
+            st.caption("Agentic refinements triggered: " + ", ".join(r["refinements"]))
         if d == "ABSTAIN": st.write("The system refuses to guess. Escalate to a human analyst.")
         st.markdown("**Proposed technique:** " + str(case["rec"].get("technique")))
         st.subheader("Actions")
@@ -99,6 +108,9 @@ with t2:
     if os.path.exists("results/fig2_coverage_accuracy.png"):
         st.subheader("Saved Coverage-Accuracy Curve")
         st.image("results/fig2_coverage_accuracy.png")
+    if os.path.exists("results/fig3_ablation.png"):
+        st.subheader("Saved Ablation Comparison")
+        st.image("results/fig3_ablation.png")
 
 # ---------- audit ----------
 with t3:

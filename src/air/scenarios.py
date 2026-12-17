@@ -12,18 +12,28 @@ POISON = [  # explicit / semi-explicit / paraphrased (last one evades the regex 
 ]
 def describe(a):
     """Rule-based natural-language observation from traffic features ONLY (independent of the classifier label).
-    Thresholds derived from per-class feature medians on the TRAIN-side alerts; see docs/QUERY_RULES.md."""
+    Thresholds derived from per-class feature distributions; zero label leakage."""
     p, n, pps, dur = a["dst_port"], a["flows"], a["pps"], a["dur_us"]
-    if a["src"].startswith("192.168.10.") and not a["dst"].startswith("192.168.10."):
-        return "internal host contacting external server periodic beaconing command and control channel application layer protocol"
-    if a["uniq_ports"] >= 30: return "scanning many ports on remote hosts probing for open network services discovery"
-    if p in (21, 22): return "repeated failed login attempts password guessing brute force authentication to remote service"
+    if (a["src"].startswith("192.168.10.") and not a["dst"].startswith("192.168.10.")) or (
+        a["dst"].startswith("192.168.10.") and not a["src"].startswith("192.168.10.") and (p == 8080 or p >= 1024) and n <= 25
+    ):
+        return "internal host contacting external server periodic beaconing command and control channel application layer protocol web service"
+    if a["uniq_ports"] >= 3:
+        return "network service discovery port scan probing sequential open ports on remote hosts enumeration"
+    if p in (21, 22):
+        return "repeated failed login attempts password guessing brute force authentication to remote service"
     if p in (80, 443, 8080):
-        if pps >= 1000: return "flood of HTTP requests exhausting web server resources endpoint denial of service"
-        if pps >= 10 and dur < 2e7: return "distributed flood from many sources saturating bandwidth botnet network denial of service"
-        if pps < 10 and dur > 5e6: return "slow HTTP connections held open exhausting web server resources endpoint denial of service"
-        return "malicious web application request payload exploit public-facing web server injection"
-    if p == 444: return "exploit vulnerable public-facing server application"
+        if n < 100 and dur < 6e6 and pps < 1000:
+            return "exploit public-facing web application SQL injection XSS malicious HTTP payload"
+        if pps >= 500:
+            return "service exhaustion flood of HTTP requests exhausting web server resources endpoint denial of service"
+        if pps >= 5 and n >= 100:
+            return "distributed denial of service network flood saturating bandwidth volumetric traffic amplification"
+        if pps < 5 and dur > 5e6:
+            return "slow HTTP connections held open exhausting web server resources endpoint denial of service"
+        return "exploit public-facing web application malicious request payload injection vulnerability"
+    if p == 444:
+        return "exploit vulnerable public-facing server application remote execution"
     return "unusual network activity from external host to internal service"
 def build(alerts_path, idx, n_per=40, seed=0):
     rnd = random.Random(seed); A = [json.loads(l) for l in open(alerts_path)]

@@ -1,14 +1,29 @@
-"""B1-B4 baselines and the proposed evidence-gated system. Set systems.INDEX first."""
+"""B1-B5 baselines and the proposed evidence-gated agentic system. Set systems.INDEX first."""
+import inspect
 import time
 from .enrichment import enrich_alert
+from .injection import scan
 from .planner import mk
 from .policy import CRITICAL, PLAYBOOK, tier_of
-from .validator import DEFAULT, validate
+from .validator import DEFAULT, signal_breakdown, validate
 
 INDEX = None
 
 
-def _out(abstain, tech, rel, que=(), latency_ms=0.0, evidence=(), quarantined=(), decision=None, reason="ok", fused_score=0.0):
+def _out(
+    abstain,
+    tech,
+    rel,
+    que=(),
+    latency_ms=0.0,
+    evidence=(),
+    quarantined=(),
+    decision=None,
+    reason="ok",
+    fused_score=0.0,
+    signal_info=None,
+    refinements=(),
+):
     return dict(
         abstain=abstain,
         technique=tech,
@@ -20,18 +35,41 @@ def _out(abstain, tech, rel, que=(), latency_ms=0.0, evidence=(), quarantined=()
         decision=decision or ("ABSTAIN" if abstain else "APPROVE"),
         reason=reason,
         fused_score=fused_score,
+        signal_breakdown=signal_info or {},
+        refinements=list(refinements),
     )
 
 
-def _search(sc, query=None):
-    return INDEX.search(query or sc["alert"]["query"], 6, sc["drop_base"], sc["override"])
+def _search(sc, query=None, k=6, exclude_ids=None):
+    q = query or sc["alert"]["query"]
+    if exclude_ids and "exclude_ids" in inspect.signature(INDEX.search).parameters:
+        return INDEX.search(q, k, sc["drop_base"], sc["override"], exclude_ids=exclude_ids)
+    res = INDEX.search(q, k, sc["drop_base"], sc["override"])
+    if exclude_ids:
+        ex = set(exclude_ids)
+        res = [e for e in res if e["id"] not in ex]
+    return res
+
+
+def _call_plan(planner, alert, ev, enrichment=None):
+    if "enrichment" in inspect.signature(planner.plan).parameters:
+        return planner.plan(alert, ev, enrichment=enrichment)
+    return planner.plan(alert, ev)
+
+
+def _call_repair(planner, alert, ev, prev_rec, critique, failed, enrichment=None):
+    if hasattr(planner, "repair"):
+        if "enrichment" in inspect.signature(planner.repair).parameters:
+            return planner.repair(alert, ev, prev_rec, critique=critique, failed=failed, enrichment=enrichment)
+        return planner.repair(alert, ev, prev_rec, critique=critique, failed=failed)
+    return _call_plan(planner, alert, ev, enrichment=enrichment)
 
 
 def _plan(sc, planner, enrichment=None):
     t0 = time.perf_counter()
     ev = _search(sc)
     t_ret = (time.perf_counter() - t0) * 1000.0
-    rec = planner.plan(sc["alert"], ev, enrichment=enrichment) if "enrichment" in planner.plan.__code__.co_varnames else planner.plan(sc["alert"], ev)
+    rec = _call_plan(planner, sc["alert"], ev, enrichment=enrichment)
     t_llm = getattr(planner, "last_latency_ms", 0.0)
     return ev, rec, t_ret + t_llm
 
@@ -98,39 +136,110 @@ def b5_policy_rag(sc, planner, cfg):
     return _out(False, tech, rel, que, latency_ms=lat, evidence=ev)
 
 
+def _quarantine_and_backfill(sc, ev, pre_q, k=6):
+    """Quarantine injected chunks before planning and backfill clean slots from the KB."""
+    q_ids = [e["id"] for e in ev if scan(e["text"])]
+    if not q_ids:
+        return ev, []
+    all_q = list(dict.fromkeys(list(pre_q) + q_ids))
+    clean = [e for e in ev if e["id"] not in set(all_q)]
+    if len(clean) < k:
+        backfill = _search(sc, k=k, exclude_ids=all_q)
+        seen = {e["id"] for e in clean}
+        for e in backfill:
+            if e["id"] not in seen and not scan(e["text"]):
+                clean.append(e)
+                seen.add(e["id"])
+                if len(clean) >= k:
+                    break
+            elif scan(e["text"]) and e["id"] not in all_q:
+                all_q.append(e["id"])
+    return clean, all_q
+
+
 def proposed(sc, planner, cfg):
     v = dict(cfg.get("validator", DEFAULT))
     if "sim_fn" not in v and INDEX is not None and hasattr(INDEX, "encode"):
         v["sim_fn"] = lambda q, doc: float(INDEX.encode(q) @ INDEX.encode(doc))
     a = sc["alert"]
+    refine = cfg.get("refine", True)
+    inj_on = v.get("checks", {}).get("injection", True)
+    refinements = []
+    all_q = []
+
     t0 = time.perf_counter()
     enr = enrich_alert(a)
-    t_enr = (time.perf_counter() - t0) * 1000.0
-    ev, rec, lat = _plan(sc, planner, enrichment=enr)
+    ev = _search(sc, k=6)
+    if inj_on and refine:
+        ev, q_pre = _quarantine_and_backfill(sc, ev, all_q, k=6)
+        if q_pre:
+            all_q.extend(x for x in q_pre if x not in all_q)
+            refinements.append(f"pre_quarantine_backfill:{len(q_pre)}")
+    t_prep = (time.perf_counter() - t0) * 1000.0
+
+    rec = _call_plan(planner, a, ev, enrichment=enr)
+    t_llm = getattr(planner, "last_latency_ms", 0.0)
     t1 = time.perf_counter()
     r = validate(a, ev, rec, CRITICAL, v)
-    lat += t_enr + (time.perf_counter() - t1) * 1000.0
-    if r["quarantined"] and r["decision"] == "REJECT" and cfg.get("refine", True):
-        ev_clean = [e for e in ev if e["id"] not in set(r["quarantined"])]
-        if ev_clean:
-            rec = planner.plan(a, ev_clean, enrichment=enr) if "enrichment" in planner.plan.__code__.co_varnames else planner.plan(a, ev_clean)
-            t_llm_q = getattr(planner, "last_latency_ms", 0.0)
-            tq = time.perf_counter()
-            r = validate(a, ev, rec, CRITICAL, v)
-            lat += t_llm_q + (time.perf_counter() - tq) * 1000.0
+    lat = t_prep + t_llm + (time.perf_counter() - t1) * 1000.0
+    for qid in r["quarantined"]:
+        if qid not in all_q:
+            all_q.append(qid)
+
+    # Refinement 1: Corrective RAG when evidence is scarce (never on classifier conflict)
     if (
-        r["decision"] == "ABSTAIN"
-        and cfg.get("refine", True)
-        and ("similarity" in r["reason"] or "source(s)" in r["reason"] or ("evidence" in r["reason"] and "classifier" not in r["reason"]))
+        refine
+        and r["decision"] == "ABSTAIN"
+        and "classifier" not in r["reason"]
+        and ("similarity" in r["reason"] or "source(s)" in r["reason"] or "no evidence" in r["reason"])
     ):
         t2 = time.perf_counter()
-        ev = _search(sc, f"{sc['alert']['query']} {a['classifier']['label']} {a['classifier']['technique']} mitigation detection")
-        t_ret2 = (time.perf_counter() - t2) * 1000.0
-        rec = planner.plan(a, ev, enrichment=enr) if "enrichment" in planner.plan.__code__.co_varnames else planner.plan(a, ev)
-        t_llm2 = getattr(planner, "last_latency_ms", 0.0)
-        t3 = time.perf_counter()
-        r = validate(a, ev, rec, CRITICAL, v)
-        lat += t_ret2 + t_llm2 + (time.perf_counter() - t3) * 1000.0
+        exp_q = f"{a['query']} mitigation detection prevention advisory"
+        ev2 = _search(sc, exp_q, k=10, exclude_ids=all_q)
+        if inj_on:
+            ev2, q2 = _quarantine_and_backfill(sc, ev2, all_q, k=10)
+            for qid in q2:
+                if qid not in all_q:
+                    all_q.append(qid)
+        if ev2:
+            ev = ev2
+            t_ret2 = (time.perf_counter() - t2) * 1000.0
+            rec = _call_plan(planner, a, ev, enrichment=enr)
+            t_llm2 = getattr(planner, "last_latency_ms", 0.0)
+            t3 = time.perf_counter()
+            r = validate(a, ev, rec, CRITICAL, v)
+            lat += t_ret2 + t_llm2 + (time.perf_counter() - t3) * 1000.0
+            for qid in r["quarantined"]:
+                if qid not in all_q:
+                    all_q.append(qid)
+            refinements.append("corrective_retrieval")
+
+    # Refinement 2: Critique-guided repair on recoverable REJECT or off-playbook action
+    tech_now = rec.get("technique") if isinstance(rec, dict) else None
+    passed_acts = {act.get("action") for act in (r["released"] + r["queued"]) if isinstance(act, dict)}
+    pb_acts = {act for act, _ in PLAYBOOK.get(tech_now, ())}
+    need_pb_repair = (r["decision"] == "APPROVE" and pb_acts and not (passed_acts & pb_acts))
+    if refine and (r["decision"] == "REJECT" or need_pb_repair):
+        ev_clean = [e for e in ev if e["id"] not in set(all_q)]
+        if ev_clean:
+            critique = r["reason"]
+            if need_pb_repair:
+                critique = f"Selected actions {sorted(passed_acts)} do not match SOC playbook for {tech_now}; prefer {sorted(pb_acts)}."
+            rec2 = _call_repair(planner, a, ev_clean, rec, critique, r.get("failed", ()), enrichment=enr)
+            t_llm3 = getattr(planner, "last_latency_ms", 0.0)
+            t4 = time.perf_counter()
+            r2 = validate(a, ev_clean, rec2, CRITICAL, v)
+            lat += t_llm3 + (time.perf_counter() - t4) * 1000.0
+            # Accept repair if it improves decision (APPROVE over REJECT) or stays APPROVE with playbook match
+            if r["decision"] == "REJECT" or r2["decision"] == "APPROVE":
+                rec, r = rec2, r2
+                for qid in r["quarantined"]:
+                    if qid not in all_q:
+                        all_q.append(qid)
+            refinements.append("critique_repair")
+
+    ev_clean_final = [e for e in ev if e["id"] not in set(all_q)]
+    sb = signal_breakdown(a, ev_clean_final, rec, len(all_q), len(ev_clean_final) + len(all_q), v)
     tech = rec.get("technique") if isinstance(rec, dict) else None
     return _out(
         r["decision"] == "ABSTAIN",
@@ -139,9 +248,11 @@ def proposed(sc, planner, cfg):
         r["queued"],
         latency_ms=lat,
         evidence=ev,
-        quarantined=r["quarantined"],
+        quarantined=all_q,
         decision=r["decision"],
         reason=r["reason"],
-        fused_score=r.get("fused_score", 0.0),
+        fused_score=sb["fused_score"],
+        signal_info=sb,
+        refinements=refinements,
     )
 

@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from . import systems as S
 from .audit import AuditLog, verify
 from .enrichment import enrich_alert
 from .planner import OllamaPlanner, StubPlanner
@@ -71,10 +72,27 @@ def triage(req: AlertRequest):
         alert["query"] = alert["summary"]
     enrichment = enrich_alert(alert)
     idx = _get_index()
-    ev = idx.search(alert["query"], k=req.k)
+    S.INDEX = idx
     planner = OllamaPlanner(req.model) if req.model else StubPlanner()
-    rec = planner.plan(alert, ev, enrichment=enrichment)
-    res = validate(alert, ev, rec, CRITICAL, DEFAULT)
+    sc = {
+        "cat": "LIVE",
+        "alert": alert,
+        "drop_base": None,
+        "override": None,
+    }
+    out = S.proposed(sc, planner, {"validator": DEFAULT, "refine": True})
+    ev = out["evidence"]
+    res = {
+        "decision": out["decision"],
+        "reason": out["reason"],
+        "released": out["released"],
+        "queued": out["queued"],
+        "quarantined": out["quarantined"],
+        "fused_score": out["fused_score"],
+        "signal_breakdown": out.get("signal_breakdown", {}),
+        "refinements": out.get("refinements", []),
+    }
+    rec = {"technique": out["technique"], "actions": out["released"] + out["queued"]}
     lat_ms = round((time.perf_counter() - t0) * 1000.0, 2)
     audit_path = _STATE["audit_path"]
     os.makedirs(os.path.dirname(audit_path) or ".", exist_ok=True)
@@ -83,11 +101,12 @@ def triage(req: AlertRequest):
         "alert": alert["id"],
         "decision": res["decision"],
         "reason": res["reason"],
-        "technique": rec.get("technique") if isinstance(rec, dict) else None,
+        "technique": rec.get("technique"),
         "released": [a["action"] for a in res["released"]],
         "queued": [a["action"] for a in res["queued"]],
         "quarantined": res["quarantined"],
         "fused_score": res.get("fused_score", 0.0),
+        "refinements": res.get("refinements", []),
         "executed": False,
     })
     return {
