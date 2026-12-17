@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pipeline Flow &amp; Architecture | Agentic IR Validator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand"><span class="brand-badge">🛡️</span><span>Agentic IR Validator</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="console.html">Live SOC Console</a>
+        <a href="architecture.html" class="active">Pipeline Flow</a>
+        <a href="novelty.html">What's New</a>
+        <a href="results.html">Benchmarks &amp; Demo</a>
+        <a class="nav-cta" href="https://github.com/AkshayaSanga/major-project-agentic-ir-validator" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero hero-compact">
+      <div class="container">
+        <div class="pill-row">
+          <span class="pill pill-teal"><span class="live-dot"></span> INTERACTIVE 8-STAGE PIPELINE</span>
+          <span class="pill pill-blue">Explainable Step-by-Step Flow</span>
+        </div>
+        <h1>How a Threat Is Identified &amp; Validated</h1>
+        <p class="hero-sub" style="margin-bottom:1.1rem">
+          Click any of the 8 stages below—or press Play—to watch how raw network alerts become verified, safe SOC actions.
+        </p>
+        <div class="btn-row" style="margin-bottom:0">
+          <button id="play-walk-btn" type="button" class="btn btn-primary">▶ Play Step-by-Step Animation</button>
+          <a href="console.html" class="btn btn-secondary">Test It Live in Console →</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="pipe-flow" id="pipe-flow"></div>
+        <div id="stage-detail" class="stage-detail"></div>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <div class="grid-2">
+          <div class="card">
+            <h3>Action-Risk Policy Tiers (Enforced Outside LLM)</h3>
+            <ul style="padding-left:1.1rem;color:var(--body);font-size:0.92rem;margin:0.6rem 0 0">
+              <li><strong>Low Tier (Auto Dry-Run):</strong> <code>open_ticket</code>, <code>add_watchlist</code>, <code>enrich_indicator</code>, <code>raise_log_level</code></li>
+              <li><strong>Medium Tier (Human Gate if Critical IP):</strong> <code>block_ip</code>, <code>rate_limit</code>, <code>expire_session</code></li>
+              <li><strong>High Tier (Always Human Approval):</strong> <code>isolate_host</code>, <code>disable_account</code>, <code>terminate_process</code>, <code>change_internal_fw</code></li>
+              <li><strong>Protected Critical Assets:</strong> <code>172.16.0.1</code> (NAT Firewall), <code>205.174.165.80</code>, <code>192.168.10.3</code> (DC / DNS)</li>
+            </ul>
+          </div>
+          <div class="fig-frame">
+            <img src="assets/fig1_architecture.png" alt="Evidence-Gated Agentic Incident Response Architecture Diagram" />
+            <div class="fig-cap"><strong>Figure 1:</strong> Full end-to-end architecture diagram.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem">
+      <div><strong>Agentic IR Validator</strong> · Pipeline Flow</div>
+      <div><a href="novelty.html">Next: What Is New (Novelty) →</a></div>
+    </div>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Benchmarks &amp; Demo Guide | Agentic IR Validator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand"><span class="brand-badge">🛡️</span><span>Agentic IR Validator</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="console.html">Live SOC Console</a>
+        <a href="architecture.html">Pipeline Flow</a>
+        <a href="novelty.html">What's New</a>
+        <a href="results.html" class="active">Benchmarks &amp; Demo</a>
+        <a class="nav-cta" href="https://github.com/AkshayaSanga/major-project-agentic-ir-validator" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero hero-compact">
+      <div class="container">
+        <div class="pill-row">
+          <span class="pill pill-teal"><span class="live-dot"></span> 137 HELD-OUT TEST SCENARIOS</span>
+          <span class="pill pill-blue">McNemar Holm-Corrected · 10,000 Bootstrap CI</span>
+        </div>
+        <h1>Benchmarks, Figures &amp; 5-Minute Demo Guide</h1>
+        <p class="hero-sub" style="margin-bottom:0">
+          Verified performance tables, ablation charts, local quickstart commands, and the live examiner walkthrough checklist.
+        </p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="tab-row">
+          <button class="res-tab active" data-key="upgraded" type="button">Upgraded Pipeline (Hybrid RRF + Repair)</button>
+          <button class="res-tab" data-key="llama" type="button">Prior GPU Run · Llama 3.1 8B</button>
+          <button class="res-tab" data-key="qwen" type="button">Prior GPU Run · Qwen 2.5 7B</button>
+        </div>
+        <p id="bench-note" style="font-size:0.88rem;color:var(--muted);margin-bottom:0.85rem"></p>
+        <div class="table-wrap" style="margin-bottom:1rem"><table id="bench-table"></table></div>
+        <div class="table-wrap" style="margin-bottom:1.6rem"><table id="cat-table"></table></div>
+
+        <div class="grid-2" style="margin-bottom:2rem">
+          <div class="fig-frame">
+            <img src="assets/fig2_coverage_accuracy.png" alt="Coverage vs Safe-Correct Accuracy Curve" />
+            <div class="fig-cap"><strong>Figure 2:</strong> Coverage vs. safe-correct accuracy compared to confidence-threshold baseline B4.</div>
+          </div>
+          <div class="fig-frame">
+            <img src="assets/fig3_ablation.png" alt="Ablation of Validator Components" />
+            <div class="fig-cap"><strong>Figure 3:</strong> Component ablation showing the impact of policy, sufficiency, injection screen, and traceability.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-kicker">Viva / Presentation Checklist</div>
+          <h2>5-Minute Live Demonstration Steps</h2>
+        </div>
+        <div class="grid-2" style="margin-bottom:1.5rem">
+          <div class="card">
+            <h3>Live Browser Demo (console.html)</h3>
+            <ol style="padding-left:1.2rem;margin:0.5rem 0 0;font-size:0.92rem">
+              <li><strong>Stop Prompt Injection (C4):</strong> Show purple <code>QUARANTINED PRE-PLAN</code> + teal <code>CLEAN BACKFILL</code>.</li>
+              <li><strong>Protect Critical Server (C5):</strong> Show <code>192.168.10.3</code> held for human approval → click <strong>Approve</strong>.</li>
+              <li><strong>Refuse to Guess (C2/C3):</strong> Show safe <code>ABSTAIN</code> on conflict or missing KB evidence.</li>
+              <li><strong>Custom Attack + Tamper Test:</strong> Click <strong>🧪 Craft Custom Attack</strong>, then click <strong>🔨 Simulate Tamper Attack</strong> to trigger SHA-256 tamper alert.</li>
+            </ol>
+          </div>
+          <div class="card">
+            <h3>Run Full Python App &amp; Colab GPU</h3>
+            <pre class="code-box" style="margin:0.5rem 0 0">set PYTHONPATH=src
+python -m pytest -v               # 13/13 tests pass
+streamlit run app/dashboard.py    # Local SOC web app
+uvicorn air.api:app --reload      # FastAPI Swagger /docs</pre>
+            <div style="margin-top:0.8rem">
+              <a href="https://colab.research.google.com/github/AkshayaSanga/major-project-agentic-ir-validator/blob/main/colab_run.ipynb" target="_blank" rel="noopener" class="btn btn-primary" style="padding:0.5rem 1rem;font-size:0.85rem">Open Google Colab T4 Runner ↗</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem">
+      <div><strong>Agentic IR Validator</strong> · Boddupally Chandana, Sanga Akshaya, Boda Sheethal, Kavuri Harshitha Sree · Guide: Mrs. K. Sumana (CSE, VITS)</div>
+      <div><a href="index.html">Back to Home →</a></div>
+    </div>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>

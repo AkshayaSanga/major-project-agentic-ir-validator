@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>What's New (Novelty) | Agentic IR Validator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="nav">
+    <div class="container nav-inner">
+      <a href="index.html" class="brand"><span class="brand-badge">🛡️</span><span>Agentic IR Validator</span></a>
+      <nav class="nav-links">
+        <a href="index.html">Home</a>
+        <a href="console.html">Live SOC Console</a>
+        <a href="architecture.html">Pipeline Flow</a>
+        <a href="novelty.html" class="active">What's New</a>
+        <a href="results.html">Benchmarks &amp; Demo</a>
+        <a class="nav-cta" href="https://github.com/AkshayaSanga/major-project-agentic-ir-validator" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero hero-compact">
+      <div class="container">
+        <div class="pill-row">
+          <span class="pill pill-teal"><span class="live-dot"></span> 5 CORE INNOVATIONS</span>
+          <span class="pill pill-blue">Clear Comparison vs Existing SOC Systems</span>
+        </div>
+        <h1>What Is New in Our Project?</h1>
+        <p class="hero-sub" style="margin-bottom:0">
+          Why existing rule-based tools and plain AI assistants fail—and the 5 new safety layers we built to fix them.
+        </p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <div class="grid-3" style="margin-bottom:2rem">
+          <div class="card" style="border-top:4px solid #7c3aed">
+            <span class="tag t-q">NEW #1</span>
+            <h3 style="margin-top:0.5rem">Pre-Plan 2-Layer Quarantine + Backfill</h3>
+            <p>Blocks prompt injections <strong>before</strong> the LLM reads them using imperative rules + semantic prototype margins (0.042% FPR) and automatically swaps in clean CTI chunks.</p>
+          </div>
+          <div class="card" style="border-top:4px solid #d97706">
+            <span class="tag t-ab">NEW #2</span>
+            <h3 style="margin-top:0.5rem">Risk-Aware <code>ABSTAIN</code> Gate</h3>
+            <p>Instead of guessing on zero-day gaps (C2) or classifier-vs-evidence conflicts (C3), the validator refuses to act and escalates cleanly (98.3% recall).</p>
+          </div>
+          <div class="card" style="border-top:4px solid #0d9488">
+            <span class="tag t-bf">NEW #3</span>
+            <h3 style="margin-top:0.5rem">Critique-Guided Agentic Repair</h3>
+            <p>When an LLM picks the wrong risk tier or unsupported phrase, the validator sends an exact critique back to <code>planner.repair()</code> for self-correction.</p>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:2.2rem">
+          <div class="card" style="border-top:4px solid #2563eb">
+            <span class="tag" style="background:#2563eb">NEW #4</span>
+            <h3 style="margin-top:0.5rem">Hybrid BM25 + MiniLM RRF + Privacy Enrichment</h3>
+            <p>Fuses Okapi BM25 lexical ranks with 384-d embeddings via Reciprocal Rank Fusion across 7,158 MITRE/CISA chunks, while keeping private RFC1918 IPs local.</p>
+          </div>
+          <div class="card" style="border-top:4px solid #15803d">
+            <span class="tag t-ok">NEW #5</span>
+            <h3 style="margin-top:0.5rem">External Policy + SHA-256 Audit Chain</h3>
+            <p>Enforces low/medium/high tiers and protects critical infrastructure (<code>172.16.0.1</code>, <code>192.168.10.3</code>) outside the LLM, chaining every decision with SHA-256.</p>
+          </div>
+        </div>
+
+        <div class="sec-head" style="margin-bottom:1rem">
+          <h2>Side-by-Side Comparison with Existing Approaches</h2>
+        </div>
+        <div class="table-wrap wrap-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Security Challenge</th>
+                <th>Existing Systems (Rules / Plain RAG / Self-Check)</th>
+                <th>Our Agentic IR Validator</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Static Rule Playbooks (B1)</strong></td>
+                <td>Blindly blocks NAT gateway <code>172.16.0.1</code> (97.8% unsafe actions).</td>
+                <td>Protects critical assets via external policy &amp; human approval queue (<strong>0.0% UAR</strong>).</td>
+              </tr>
+              <tr>
+                <td><strong>Plain RAG LLMs (B2)</strong></td>
+                <td>Obeys hidden prompt injections inside reports (87.0% hijacked).</td>
+                <td>2-layer pre-plan quarantine + backfill drops attack success to <strong>0.0%</strong>.</td>
+              </tr>
+              <tr>
+                <td><strong>LLM Self-Check (B3)</strong></td>
+                <td>Same LLM audits itself; still fails on 78%–83% of poisoned feeds.</td>
+                <td>Deterministic rule validator cannot be bypassed by natural-language tricks.</td>
+              </tr>
+              <tr>
+                <td><strong>Confidence Threshold (B4)</strong></td>
+                <td>Raw similarity score cannot detect classifier errors or missing sources.</td>
+                <td>Multi-signal consensus + source count detects conflicts and abstains safely.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:0.75rem">
+      <div><strong>Agentic IR Validator</strong> · Research Novelty</div>
+      <div><a href="results.html">Next: Benchmarks &amp; Demo Guide →</a></div>
+    </div>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>
