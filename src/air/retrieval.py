@@ -187,11 +187,68 @@ class HybridIndex(TfidfIndex):
             if s_lex[idx] >= 0:
                 rrf[idx] += (1.0 - self.alpha) / (self.rrf_k + rank)
         s_blend = self.alpha * s_dense + (1.0 - self.alpha) * np.maximum(0.0, s_lex)
-        # Rank combines RRF consensus with continuous blend; display calibrated similarity score
+        # Rank combines RRF consensus with continuous blend; apply MMR diversity over top-40 pool
         rank_score = 0.65 * (rrf / (1.0 / (self.rrf_k + 1.0))) + 0.35 * s_blend
         rank_score[mask] = -1.0
         s_blend[mask] = -1.0
-        return self._select(rank_score, k, override=override, display_scores=s_blend)
+        return self._select_mmr(rank_score, s_blend, k, override=override)
+
+    def _select_mmr(self, rank_scores, display_scores, k, override=None, mmr_lambda=0.82):
+        """Maximal Marginal Relevance (MMR) selection preserving (technique, source) diversity."""
+        pool = [int(i) for i in np.argsort(-rank_scores)[:max(40, k * 6)] if rank_scores[i] >= 0]
+        if not pool:
+            return []
+        max_r = max(float(rank_scores[i]) for i in pool) or 1.0
+        max_per_src = max(2, (k + 1) // 2)
+        chosen, seen_src, seen_pair = [], {}, set()
+        remaining = list(pool)
+
+        # Pass 1: MMR with unique (base, source) pairs
+        while remaining and len(chosen) < k:
+            best_i, best_val = None, -1e9
+            for i in remaining:
+                src = self.kb[i]["source"]
+                pair = (self.kb[i]["base"], src)
+                if pair in seen_pair or seen_src.get(src, 0) >= max_per_src:
+                    continue
+                rel = float(rank_scores[i]) / max_r
+                red = max((float(self.E[i] @ self.E[j]) for j in chosen), default=0.0)
+                val = mmr_lambda * rel - (1.0 - mmr_lambda) * max(0.0, red)
+                if val > best_val:
+                    best_val = val
+                    best_i = i
+            if best_i is None:
+                break
+            chosen.append(best_i)
+            remaining.remove(best_i)
+            src = self.kb[best_i]["source"]
+            seen_pair.add((self.kb[best_i]["base"], src))
+            seen_src[src] = seen_src.get(src, 0) + 1
+
+        # Pass 2: backfill up to k if unique pairs exhausted
+        while remaining and len(chosen) < k:
+            best_i = None
+            for i in remaining:
+                src = self.kb[i]["source"]
+                if seen_src.get(src, 0) < max_per_src:
+                    best_i = i
+                    break
+            if best_i is None:
+                break
+            chosen.append(best_i)
+            remaining.remove(best_i)
+            src = self.kb[best_i]["source"]
+            seen_src[src] = seen_src.get(src, 0) + 1
+
+        out = []
+        for i in chosen:
+            d = dict(self.kb[i])
+            d["score"] = round(float(max(0.0, display_scores[i])), 3)
+            d["technique"] = d["base"]
+            if override and d["id"] in override:
+                d["text"] = override[d["id"]]
+            out.append(d)
+        return sorted(out, key=lambda d: -d["score"])
 
 
 def load_index(kb_path="data/kb/kb.jsonl", emb_path="data/kb/kb_embeddings.npz", prefer_hybrid=True):

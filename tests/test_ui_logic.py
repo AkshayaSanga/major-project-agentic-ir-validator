@@ -31,3 +31,15 @@ def test_ui_logic_roundtrip():
     assert enr["live_enabled"] is True
     assert all(x["lookup_skipped"] for x in enr["skipped_private"])
     assert "205.174.165.73" in enr["flagged_indicators"]
+
+    # Test XAI traffic-feature explanations & annotation agreement helper
+    reasons = U.explain_alert_features({"src": "172.16.0.1", "dst": "192.168.10.3", "dst_port": 80, "uniq_ports": 50, "pps": 2500, "dur_us": 10000, "flows": 200})
+    assert len(reasons) >= 3
+    import os, tempfile
+    tmp = tempfile.mkdtemp()
+    pa, pb = os.path.join(tmp, "a.csv"), os.path.join(tmp, "b.csv")
+    cols = ["id", "val"]
+    U.save_annotation_rows(pa, cols, [{"id": "1", "val": "yes"}, {"id": "2", "val": "no"}, {"id": "3", "val": "yes"}])
+    U.save_annotation_rows(pb, cols, [{"id": "1", "val": "yes"}, {"id": "2", "val": "no"}, {"id": "3", "val": "yes"}])
+    ag = U.compute_agreement(pa, pb, "val")
+    assert ag == {"paired_n": 3, "agreement": 1.0, "kappa": 1.0}

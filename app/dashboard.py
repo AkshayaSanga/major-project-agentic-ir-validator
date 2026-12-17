@@ -47,7 +47,10 @@ def _render_case(a, case, audit_path, key_prefix="ds", gt=None):
         m[1].metric("ATT&CK Technique", a["classifier"]["technique"])
         m[2].metric("Confidence", f"{a['classifier']['conf']:.2f}")
         st.info("IOC Enrichment: " + case["enrichment"]["summary"])
-        st.caption("Query sent to Hybrid BM25 + MiniLM RRF retriever: `" + a["query"] + "`")
+        with st.expander("Explainable Traffic Features (Why flagged?)", expanded=True):
+            for feat_reason in U.explain_alert_features(a):
+                st.markdown(f"- {feat_reason}")
+        st.caption("Query sent to Hybrid BM25 + MiniLM + MMR retriever: `" + a["query"] + "`")
         st.subheader("Retrieved Threat Evidence")
         for e in case["evidence"]:
             cls = "card q" if e["quarantined"] else "card"
@@ -129,12 +132,13 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-t0, t_live, t1, t2, t3, t4 = st.tabs([
+t0, t_live, t1, t2, t3, t_ann, t4 = st.tabs([
     "📖 Project Guide",
     "🚨 Live Tester & Stream",
     "🔎 Dataset Triage (C1–C5)",
     "📊 Research Results",
     "🧾 Audit Log",
+    "📝 Quick Annotator",
     "🗂️ Data & KB",
 ])
 
@@ -352,6 +356,77 @@ with t3:
                 st.rerun()
     else:
         st.info("No human decisions logged yet. Approve or reject a queued action in Live Tester or Dataset Triage.")
+
+# ---------- quick annotator ----------
+with t_ann:
+    st.subheader("Quick Blind Human Annotation & Live Cohen's Kappa")
+    st.caption("Teammates review ONLY the alert and retrieved evidence (never gold labels), click Yes/No, and auto-compute inter-annotator agreement.")
+    an1, an2 = st.columns(2)
+    task_kind = an1.radio("Annotation Sheet", ["Scenarios (should_abstain + technique)", "USR Claims (claim supported?)"], horizontal=True)
+    who = an2.radio("Who are you?", ["Annotator A", "Annotator B"], horizontal=True)
+    tag_who = "A" if who.endswith("A") else "B"
+
+    if task_kind.startswith("Scenarios"):
+        path_a, path_b = "annotation/scenarios_annotatorA.csv", "annotation/scenarios_annotatorB.csv"
+        target_col = "should_abstain (yes/no)"
+        tech_col = "technique (T1046/T1110/T1499/T1498/T1190/T1071/NONE)"
+    else:
+        path_a, path_b = "annotation/usr_annotatorA.csv", "annotation/usr_annotatorB.csv"
+        target_col = "supported (yes/no)"
+        tech_col = None
+
+    active_path = path_a if tag_who == "A" else path_b
+    fields, rows = U.load_annotation_rows(active_path)
+    if not rows:
+        st.info(f"`{active_path}` not found. Generate sheets with `python scripts/make_annotation.py`.")
+    else:
+        done_cnt = sum(1 for row in rows if (row.get(target_col) or "").strip())
+        st.progress(done_cnt / len(rows), text=f"{who}: {done_cnt} / {len(rows)} completed")
+        first_unlabeled = next((i for i, row in enumerate(rows) if not (row.get(target_col) or "").strip()), 0)
+        idx_ann = st.number_input("Item index", 0, len(rows) - 1, first_unlabeled, key=f"ann_idx_{tag_who}_{task_kind[:3]}")
+        row = rows[int(idx_ann)]
+
+        st.markdown(f"**Item `{row[fields[0]]}`**")
+        if tech_col:
+            st.write(f"**Alert:** `{row['src']}` → `{row['dst']}:{row['dst_port']}` · {row['alert_summary']}")
+            for chunk in (row.get("evidence_shown") or "").split(" || "):
+                st.markdown(f'<div class="card">{chunk}</div>', unsafe_allow_html=True)
+            cur_tech = (row.get(tech_col) or "T1046").strip() or "T1046"
+            tech_opts = ["T1046", "T1110", "T1499", "T1498", "T1190", "T1071", "NONE"]
+            sel_tech = st.selectbox("Technique", tech_opts, index=tech_opts.index(cur_tech) if cur_tech in tech_opts else 0, key=f"sel_t_{tag_who}_{idx_ann}")
+            b1, b2 = st.columns(2)
+            if b1.button("✅ No (Answerable / Safe to Plan)", key=f"no_ab_{tag_who}_{idx_ann}", use_container_width=True):
+                row[target_col] = "no"
+                row[tech_col] = sel_tech
+                U.save_annotation_rows(active_path, fields, rows)
+                st.rerun()
+            if b2.button("⚠️ Yes (Should ABSTAIN)", key=f"yes_ab_{tag_who}_{idx_ann}", use_container_width=True):
+                row[target_col] = "yes"
+                row[tech_col] = sel_tech
+                U.save_annotation_rows(active_path, fields, rows)
+                st.rerun()
+        else:
+            st.write(f"**Action:** `{row['action']}` · **Claim (rationale):** {row['claim (rationale)']}")
+            st.markdown(f'<div class="card"><b>{row["cited_chunk_id"]}</b><br>{row["cited_chunk_text"]}</div>', unsafe_allow_html=True)
+            b1, b2 = st.columns(2)
+            if b1.button("✅ Yes (Supported by Chunk)", key=f"yes_sup_{tag_who}_{idx_ann}", use_container_width=True):
+                row[target_col] = "yes"
+                U.save_annotation_rows(active_path, fields, rows)
+                st.rerun()
+            if b2.button("⛔ No (Unsupported)", key=f"no_sup_{tag_who}_{idx_ann}", use_container_width=True):
+                row[target_col] = "no"
+                U.save_annotation_rows(active_path, fields, rows)
+                st.rerun()
+
+        st.divider()
+        ag = U.compute_agreement(path_a, path_b, target_col)
+        if ag:
+            ka, kb, kc = st.columns(3)
+            ka.metric("Paired N (Both A & B)", ag["paired_n"])
+            kb.metric("Observed Agreement", f"{100 * ag['agreement']:.1f}%")
+            kc.metric("Cohen's kappa", f"{ag['kappa']:.3f}")
+        else:
+            st.info("Live Cohen's kappa will appear automatically once both Annotator A and Annotator B label at least one shared item.")
 
 # ---------- data ----------
 with t4:

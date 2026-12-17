@@ -12,6 +12,7 @@ DEFAULT = dict(
     tau_s=0.10,
     tau_c=0.35,
     tau_sem=0.45,
+    tau_fused=0.35,
     n_min=2,
     clf_conf=0.70,
     merge_dos=True,
@@ -68,6 +69,9 @@ def _sufficiency(alert, ev, rec, cfg):
             return f"classifier {clf['technique']} disagrees with planned {rec['technique']}"
     elif cfg.get("abstain_low_conf", True) and (c not in top3 or c != rec_fam):
         return f"low-confidence classifier ({clf['conf']:.2f}) conflicts with evidence"
+    sb = signal_breakdown(alert, ev, rec, cfg=cfg)
+    if sb["fused_score"] < cfg.get("tau_fused", 0.35):
+        return f"fused multi-signal confidence {sb['fused_score']:.2f} < tau_fused"
     return None
 
 

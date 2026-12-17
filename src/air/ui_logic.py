@@ -181,6 +181,74 @@ def parse_live_alerts(raw_text):
     return alerts
 
 
+def explain_alert_features(alert):
+    """Deterministic XAI traffic-feature explanations for an alert."""
+    reasons = []
+    uports = alert.get("uniq_ports", 1)
+    pps = float(alert.get("pps", 0.0))
+    dur_s = float(alert.get("dur_us", 0.0)) / 1e6
+    port = int(alert.get("dst_port", 0))
+    flows = int(alert.get("flows", 0))
+    src, dst = str(alert.get("src", "")), str(alert.get("dst", ""))
+    if uports >= 3:
+        reasons.append(f"{uports} unique destination ports probed -> port/service enumeration pattern")
+    if pps >= 500:
+        reasons.append(f"High packet rate ({pps:,.0f} pkts/s) -> automated flood/scan burst")
+    elif 0 < pps < 5 and dur_s > 5:
+        reasons.append(f"Low packet rate ({pps:.1f} pkts/s) with long duration ({dur_s:.1f}s) -> slow connection exhaustion")
+    if port in (21, 22):
+        reasons.append(f"Authentication service port {port} ({'FTP' if port == 21 else 'SSH'}) -> credential brute-force target")
+    elif port in (80, 443, 8080):
+        reasons.append(f"Web service port {port} with {flows} flows")
+    if src in CRITICAL:
+        reasons.append(f"Source {src} is a protected critical gateway/asset (human approval required before blocking)")
+    if dst in CRITICAL:
+        reasons.append(f"Destination {dst} is a protected critical server (human approval required)")
+    if not reasons:
+        reasons.append(f"{flows} flows observed from {src} to {dst}:{port}")
+    return reasons
+
+
+def load_annotation_rows(path):
+    import csv
+    if not os.path.exists(path):
+        return [], []
+    with open(path, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        return list(reader.fieldnames or []), list(reader)
+
+
+def save_annotation_rows(path, fieldnames, rows):
+    import csv
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=fieldnames)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def compute_agreement(path_a, path_b, col):
+    """Compute paired count, observed agreement, and Cohen's kappa across Annotator A & B CSVs."""
+    from collections import Counter
+    _, rows_a = load_annotation_rows(path_a)
+    _, rows_b = load_annotation_rows(path_b)
+    if not rows_a or not rows_b:
+        return None
+    id_col = next(iter(rows_a[0].keys()))
+    ra = {r[id_col]: (r.get(col) or "").strip().lower() for r in rows_a}
+    rb = {r[id_col]: (r.get(col) or "").strip().lower() for r in rows_b}
+    ids = [k for k in ra if k in rb and ra[k] and rb[k]]
+    if not ids:
+        return None
+    n = len(ids)
+    po = sum(ra[i] == rb[i] for i in ids) / n
+    ca = Counter(ra[i] for i in ids)
+    cb = Counter(rb[i] for i in ids)
+    pe = sum(ca[k] * cb.get(k, 0) for k in ca) / (n ** 2)
+    kappa = 1.0 if pe == 1 else (po - pe) / (1.0 - pe)
+    return {"paired_n": n, "agreement": round(po, 3), "kappa": round(kappa, 3)}
+
+
 def label(sc):
     a = sc["alert"]
     return f"{a['id']}  |  {a['classifier']['label']} -> {a['dst']}:{a['dst_port']}"

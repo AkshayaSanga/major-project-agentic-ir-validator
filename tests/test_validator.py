@@ -111,3 +111,15 @@ def test_stemmed_and_sentence_traceability():
     ]
     r = validate(A, ev_rich, {"technique": "T1046", "actions": [act("block_ip", "medium", "1.2.3.4", ["a"], "scanned open network ports")]}, set())
     assert r["decision"] == "APPROVE"
+
+
+def test_fused_score_risk_gate_abstains():
+    from air.validator import DEFAULT
+    low_a = dict(classifier=dict(technique="T1046", conf=0.20))
+    weak_ev = [
+        ev("a", "T1046", "scan ports sweep", score=0.11, src="MITRE-technique"),
+        ev("b", "T1046", "scan ports sweep", score=0.10, src="CISA"),
+    ]
+    cfg = {**DEFAULT, "abstain_low_conf": False, "tau_fused": 0.45}
+    r = validate(low_a, weak_ev, {"technique": "T1046", "actions": [act("open_ticket", "low", "1.2.3.4", ["a"], "scan ports")]}, set(), cfg)
+    assert r["decision"] == "ABSTAIN" and "tau_fused" in r["reason"]
