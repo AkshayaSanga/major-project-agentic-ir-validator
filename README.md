@@ -1,6 +1,9 @@
 # agentic-ir-validator
 Evidence-gated agentic incident response: LLM planner + deterministic validator (APPROVE/REJECT/ABSTAIN) + human gate + dry-run + hash-chained audit.
 
+**Live Project Website & Interactive Demo:** https://akshayasanga.github.io/major-project-agentic-ir-validator/  
+**Colab T4 GPU Runner:** https://colab.research.google.com/github/AkshayaSanga/major-project-agentic-ir-validator/blob/main/colab_run.ipynb
+
 Run the offline smoke test (stdlib only):
     export PYTHONPATH=src
     python -m air.run_eval --n 40          # synthetic KB + stub planner. PIPELINE CHECK ONLY, numbers are not results
