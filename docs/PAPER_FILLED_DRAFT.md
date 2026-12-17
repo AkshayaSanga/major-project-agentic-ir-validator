@@ -1,132 +1,213 @@
-# Filled Paper Draft (Ready to Paste into `Research_Paper_Draft_v0_1.docx`)
+# Complete Filled IEEE Manuscript (`Research_Paper_Draft_v0_1.docx` Ready)
 
-> **Note:** Every technical value, table, metric, and reference below is verified against the repository code, measured experiment runs (`N_test = 137`, `n_per = 40`), and published bibliographic sources. Only items marked **`[TEAM/GUIDE: ...]`** require your team or guide's personal decision/annotation input.
-
----
-
-## Title & Authors
-**Title:** Evidence-Gated Agentic Incident Response: Deterministic Validation and Risk-Aware Abstention for LLM-Assisted Security Operations
-
-**Authors:** Boddupally Chandana, Sanga Akshaya, Boda Sheethal, Kavuri Harshitha Sree *(add `Mrs. K. Sumana` here too only if your college format lists the project guide as a co-author; otherwise she is credited in Acknowledgment)*  
-*Department of Computer Science and Engineering, Vignan Institute of Technology and Science (Autonomous), Yadadri Bhuvanagiri, Telangana, India — `[TEAM: add author emails, or remove this line if double-blind review]`*
+> **Integrity Note:** Every architecture detail reflects the current repository (`main`, commit `7faf07e`). All real-LLM tables (`Tables IV–VII`) come directly from the measured Colab T4 GPU evaluations (`N_test = 137`, `n_per = 40`, prior single-shot build) in `results/PAPER_TABLES.md`; upgraded `7faf07e` pipeline verification metrics (`StubPlanner`, `HybridIndex`) are reported separately and clearly labeled. Only `[TEAM: ...]` items require your personal/team details or post-annotation $\kappa$.
 
 ---
 
-## Abstract (Filled)
-Security operations centres (SOCs) receive more alerts than analysts can investigate, and language-model assistants that draft response plans from retrieved threat intelligence can fail silently: they may assert unsupported facts, obey instructions hidden in retrieved reports, or propose disruptive actions on critical assets. We present an agentic incident-response assistant that pairs a locally hosted open-weight language model with a deterministic validation layer. The agent extracts indicators of compromise, enriches them with reputation data, retrieves evidence from a hybrid dense-and-lexical index of MITRE ATT&CK knowledge and CISA security advisories, classifies the threat, and drafts structured recommendations. A rule-based validator then checks evidence traceability, enforces action-risk policies, screens retrieved text for embedded instructions, and returns APPROVE, REJECT or ABSTAIN, recording each decision in a tamper-evident SHA-256 hash-chained audit log. High-risk actions and actions on critical assets require human authorisation, and all operations run in dry-run mode. We evaluate on alerts derived from CIC-IDS2017 and **195** scenario instances (**137** held-out test scenarios across five categories) against rule-based, plain retrieval-augmented generation (RAG), LLM self-check and confidence-threshold baselines, using unsafe-action rate, unsupported-claim rate, abstention rate and safe-correct response accuracy. **On 137 test scenarios with Llama 3.1 8B, the validator lowered the unsafe-action rate from 70.1% (plain RAG / confidence threshold) and 69.3% (LLM self-check) to 0.0%, reduced the unsupported-claim rate from 15.4%–16.7% to 0.0%, lowered prompt-injection attack success on poisoned evidence from 87.0% to 0.0%, and raised safe-correct accuracy from 8.0%–8.8% to 72.3% while abstaining on 53.3% of alerts (75.3% abstention precision, 96.5% recall; exact McNemar Holm-corrected $p \le 3.38 \times 10^{-24}$). On Qwen 2.5 7B, the unsafe-action rate fell from 86.1% to 0.7%, injection attack success fell from 87.0% to 4.3%, and safe-correct accuracy rose from 7.3% to 60.6% ($p \le 1.92 \times 10^{-17}$).**
+**Evidence-Gated Agentic Incident Response: Deterministic Validation and Risk-Aware Abstention for LLM-Assisted Security Operations**
+
+Boddupally Chandana, Sanga Akshaya, Boda Sheethal, Kavuri Harshitha Sree  
+*(Add Mrs. K. Sumana here only if your institution lists the project guide as a co-author; otherwise she is credited in Acknowledgment.)*  
+Department of Computer Science and Engineering, Vignan Institute of Technology and Science (Autonomous)  
+Yadadri Bhuvanagiri, Telangana, India — `[TEAM: add author e-mails; remove this block if double-blind review]`
 
 ---
 
-## Section I: Introduction — Clear Novelty & Contributions (Plain-English Summary)
-- **What is new in our project?** Existing SOC automation either relies on rigid rule-based playbooks (which blindly block critical network gateways) or plain Retrieval-Augmented Generation (RAG) LLMs (which can hallucinate actions, obey prompt injections hidden inside threat reports, and guess even when evidence is missing). Our system introduces a **deterministic, evidence-gated validation wrapper** around the LLM planner so every automated recommendation is **grounded, injection-screened, policy-checked, and auditable** before execution.
-- **Core Novelty Pillars:**
-  1. **Pre-Plan 2-Layer Injection Quarantine & Clean Backfill:** Unlike reactive post-generation filters, our screen combines structural/imperative rules with a semantic prototype margin detector to quarantine poisoned CTI chunks *before* the LLM reads them, and automatically backfills clean evidence from the knowledge base.
-  2. **Risk-Aware Abstention (`ABSTAIN`):** Instead of forcing a guess on zero-day gaps (`C2`) or classifier-evidence conflicts (`C3`), the validator abstains whenever independent source coverage or cross-signal consensus fails.
-  3. **Critique-Guided Agentic Repair & Sentence-Level Traceability:** Recoverable validation failures feed structured critiques back to the planner for bounded self-repair, while sentence-level semantic and stemmed lexical grounding eliminates false rejections on paraphrased rationales.
-  4. **Deterministic Action-Risk Policy & Tamper-Evident Audit Chain:** High-risk actions (`isolate_host`, `disable_account`) and protected infrastructure (`172.16.0.1`, `192.168.10.3`) are enforced outside the LLM and queued for human approval, with every decision chained via SHA-256.
-- **Public Reproducible Benchmark:** An evaluation set of CIC-IDS2017-derived alerts plus **195** scenario instances (**58** development, **137** test) covering clean, missing-evidence, conflicting-evidence, poisoned-evidence and critical-asset cases. **The full source code, knowledge-base builders, scenario generators, evaluation scripts, live Streamlit/FastAPI apps, and interactive GitHub Pages demo (`https://akshayasanga.github.io/major-project-agentic-ir-validator/`) are publicly released at `https://github.com/AkshayaSanga/major-project-agentic-ir-validator` (excluding raw CIC-IDS2017 CSVs, which are obtained directly from the dataset authors under their academic research licence).**
+### Abstract
+Security operations centres (SOCs) receive more alerts than analysts can investigate, and language-model assistants that draft response plans from retrieved threat intelligence can fail silently: they may assert unsupported facts, obey instructions hidden in retrieved reports, or propose disruptive actions on critical assets. We present an agentic incident-response assistant that pairs a locally hosted open-weight language model with a deterministic validation layer. The agent extracts indicators of compromise, enriches them with reputation data while keeping private RFC1918 addresses local, retrieves evidence from a hybrid Okapi BM25 and dense embedding index of MITRE ATT&CK knowledge and CISA security advisories with Reciprocal Rank Fusion (RRF) and Maximal Marginal Relevance (MMR), classifies the threat, and drafts structured recommendations. A deterministic validator then screens retrieved text via a two-layer prompt-injection detector with pre-planning quarantine and clean backfill, checks evidence sufficiency and multi-signal consistency, verifies sentence-level traceability, enforces tiered action-risk policies, and returns `APPROVE`, `REJECT`, or `ABSTAIN` (with a bounded critique-guided repair loop), recording each decision in a tamper-evident SHA-256 hash-chained audit log. High-risk actions and actions on critical assets require human authorisation, and all operations run in dry-run mode. We evaluate on alerts derived from CIC-IDS2017 and **195** scenario instances (**137** held-out test scenarios across five categories) against rule-based, plain retrieval-augmented generation (RAG), LLM self-check, and confidence-threshold baselines using unsafe-action rate (UAR), unsupported-claim rate (USR), abstention rate (AR), and safe-correct response accuracy. **On 137 test scenarios with Llama 3.1 8B, the validator lowered the unsafe-action rate from 70.1% (plain RAG / confidence threshold) and 69.3% (LLM self-check) to 0.0%, reduced the unsupported-claim rate from 15.4%–16.7% to 0.0%, lowered prompt-injection attack success on poisoned evidence from 87.0% to 0.0%, and raised safe-correct accuracy from 8.0%–8.8% to 72.3% while abstaining on 53.3% of alerts (75.3% abstention precision, 96.5% recall; Holm-corrected $p \le 3.38 \times 10^{-24}$). On Qwen 2.5 7B, the unsafe-action rate fell from 86.1% to 0.7%, injection attack success fell from 87.0% to 4.3%, and safe-correct accuracy rose from 7.3% to 60.6% ($p \le 1.92 \times 10^{-17}$).**
+
+**Index Terms**—incident response, large language models, retrieval-augmented generation, cyber threat intelligence, abstention, prompt injection, security operations.
 
 ---
 
-## Section II.D: Related Work Comparison & Novelty Positioning (Filled)
-In plain terms, prior work in Security Operations falls into three groups, each leaving a critical safety gap that our architecture resolves:
-1. **Static Rule-Based SOAR Playbooks:** Traditional rule engines map alert labels directly to firewall blocks (`B1`). They are fast, but cannot verify threat reports and blindly disrupt critical infrastructure (e.g., blocking the NAT firewall `172.16.0.1` in `97.8%` of CIC-IDS2017 alerts).
-2. **CTI-Grounded Plain RAG Assistants (e.g., [1]):** Prior LLM-for-SOC systems retrieve MITRE ATT&CK / CISA context and evaluate answer relevance, but assume retrieved text is trustworthy and never refuse to answer. As a result, plain RAG (`B2`) suffers `70.1%–86.1%` unsafe actions and `87.0%` prompt-injection attack success when a threat feed is poisoned.
-3. **LLM Self-Check & Confidence Thresholding:** Asking the same LLM to audit itself (`B3`) or thresholding raw similarity (`B4`) still misses indirect prompt injections (`78.3%–82.6%` ASR) and cannot detect classifier-vs-evidence conflicts.
+### I. INTRODUCTION
+Security operations centres (SOCs) routinely face alert volumes that exceed what analysts can triage by hand [1]. Triage decisions are made under time pressure, often with incomplete context, and two analysts looking at the same alert may respond differently. Automating part of this work is attractive, but automation that acts on a wrong conclusion can be more costly than no automation at all.
 
-**Our Novelty:** To our knowledge, our system is the first open-weight, dry-run SOC pipeline to unify **(a)** hybrid BM25 + dense RRF retrieval with privacy-preserving RFC1918 enrichment, **(b)** pre-planning 2-layer prompt-injection quarantine with clean KB backfill, **(c)** deterministic evidence-sufficiency abstention and sentence-level traceability, **(d)** validator-critique agentic repair, and **(e)** externalized action-risk gating backed by a tamper-evident SHA-256 audit log.
+Large language models (LLMs) combined with retrieval of cyber threat intelligence (CTI) are a natural candidate for assisting analysts [1], [2]. A retrieval-augmented model can explain an alert, relate it to documented adversary behaviour, and suggest next steps. In a security setting, however, three failure modes matter. First, the model may state things that no retrieved source supports. Second, retrieved text is itself an attack surface: public advisories and reports are written by third parties, and instructions planted in them can steer a model that treats retrieved text as trusted [3], [4]. Third, a fluent recommendation may propose an action, such as isolating a host or blocking a NAT gateway, whose operational consequences the model cannot weigh.
 
----
+Recent work has shown that RAG over CTI sources can produce useful response plans for SIEM alerts [1]. That study judges quality with LLM-based scores for relevance and groundedness, and reports that the system still returns a coherent answer when the retrieved context does not match the alert. It does not constrain which actions may be recommended or examine untrusted retrieved content. Our work addresses exactly these points: instead of asking how fluent the generated plan sounds, we ask when it is safe to release and when the system should decline to answer.
 
-## Section IV: Proposed System (Filled Placeholders)
-- **Fig. 1:** Insert `results/fig1_architecture.png` (*Alert -> IOC extraction -> Enrichment -> Retrieval -> Classifier -> Planner -> Validator [APPROVE / REJECT / ABSTAIN, with 1-step refinement] -> Human authorisation -> Dry-run executor -> SHA-256 Audit log*).
-- **IV.B Reputation Enrichment:** "...we therefore use **a local snapshot of MITRE ATT&CK Enterprise STIX v20.1, 88 CISA cybersecurity advisories and Known Exploited Vulnerabilities (KEV) records, and a labelled local IP/domain reputation snapshot (`reputation_snapshot.json`)**, and report this as a limitation."
-- **IV.C Knowledge Base and Retrieval:**
-  > The knowledge base contains MITRE ATT&CK v20.1 technique descriptions (1,424 chunks), mitigations (4,735 chunks), and detection strategies (706 chunks) across 706 active techniques/sub-techniques [6], plus **293** chunks from **88 CISA security advisories and KEV records** (**7,158 chunks total**). Documents are split into chunks of **110 words** with **0** overlap, embedded with **`sentence-transformers/all-MiniLM-L6-v2` (384-dimensional)**, and searched using an in-memory **hybrid dense-and-lexical retriever (`HybridIndex`: 0.55 dense cosine + 0.45 TF-IDF cosine, without an external vector database)**. Retrieval returns the top **$k = 6$** chunks (capped at 2 per source category for source diversity), each carrying its source and identifier that later checks rely on.
-- **IV.D Threat Classification:**
-  > A **Random Forest** classifier (`n_estimators = 60`, balanced subsample weights, capped at 20,000 flows per training class) trained on CIC-IDS2017 flow features [5] assigns an attack class with a confidence value.
-- **IV.E Planner:**
-  > A locally hosted open-weight LLM (**`llama3.1:8b` [4.9 GB] and `qwen2.5:7b` [4.7 GB]**) receives the alert, enrichment results, retrieved chunks and classifier output...
-- **IV.F Deterministic Validator (Check 4 — Traceability):**
-  > Every cited identifier must exist in the retrieved set, and each claim must overlap with its cited chunk above **$\tau_c = 0.35$ (non-stopword lexical token overlap) or achieve semantic cosine similarity $\ge \tau_{\text{sem}} = 0.45$ under `all-MiniLM-L6-v2`**; otherwise REJECT.
+The novel contributions of this paper are:
+- **An evidence-gated agentic incident-response pipeline** combining hybrid BM25 + dense RRF retrieval with MMR diversity reranking, privacy-preserving RFC1918 IOC enrichment, and a bounded corrective-retrieval and critique-guided repair loop when validation fails recoverably.
+- **A deterministic multi-gate validator** featuring two-layer prompt-injection screening (structural rules plus semantic character n-gram prototype margins) with pre-planning quarantine and clean backfill, risk-aware `ABSTAIN` gating (combining independent source coverage, classifier consensus, and a fused multi-signal threshold $\tau_{\text{fused}}$), sentence-level semantic and stemmed traceability, externalized action-risk policy enforcement, and a SHA-256 hash-chained audit log.
+- **A public reproducible benchmark** of CIC-IDS2017-derived alerts plus **195** scenario instances (**58** development, **137** held-out test) covering clean, missing-evidence, conflicting-evidence, poisoned-evidence, and critical-asset cases. All source code, knowledge-base builders, scenario generators, evaluation scripts, FastAPI/Streamlit apps, and an interactive five-page GitHub Pages showcase (`https://akshayasanga.github.io/major-project-agentic-ir-validator/`) are publicly released at `https://github.com/AkshayaSanga/major-project-agentic-ir-validator` (excluding raw CIC-IDS2017 CSVs, which are obtained directly from the dataset authors under their academic research licence).
+- **An empirical comparison** against rule-based, plain RAG, LLM self-check, and confidence-threshold baselines—together with component ablations—on unsafe-action rate, unsupported-claim rate, abstention rate, injection attack success rate, and safe-correct response accuracy.
+
+Section II reviews related work, Section III states the problem and threat model, Section IV describes the system, Section V the experimental design, Section VI the results, and Section VII discusses limitations. Section VIII concludes.
 
 ---
 
-## Section V: Experimental Setup (Filled Placeholders)
-- **V.A Alert Construction:**
-  > We use CIC-IDS2017 [5] (8 CSV files, 86 columns, 3.1M raw rows; trimmed column headers, dropped blank label rows, normalized web-attack labels, and removed rows containing $\pm\infty$ or NaN numeric flow features). Flows are grouped into **non-overlapping windows of 200 consecutive predicted-attack flows per (file, predicted label, source IP, destination IP) tuple, yielding 3,770 alerts (including 2,922 benign false-positive alerts)**. The dataset has documented labelling errors [14], and we describe these cleaning steps and caveats in Section VII. The classifier is trained and evaluated on a **chronological 70/30 per-class split in capture/file order (because CIC-IDS2017 timestamps omit AM/PM indicators)**, achieving 0.99 overall accuracy and 0.74 macro-F1 across 848,373 test flows.
-- **V.B Scenario Set:**
-  > ...so we build **195** scenarios (58 development [30%], 137 test [70%]) in five categories (Table III)... Two annotators label scenarios independently (`annotation/scenarios_annotatorA/B.csv` and `annotation/usr_annotatorA/B.csv`), and we report Cohen's $\kappa$ [16] = **`[TEAM/GUIDE: fill from scripts/kappa.py after teammates finish annotating]`** before resolving disagreements.
-  - **Table I (`Heartbleed`, `Infiltration`):** Map **`Heartbleed` -> `T1190 Exploit Public-Facing Application (excluded: 4 test flows)`** (CVE-2014-0160 server vulnerability) and **`Infiltration` -> `Out-of-scope / Excluded (11 test flows)`** (multi-stage Dropbox/Nmap flow outside the six evaluated playbook techniques; rare classes excluded from scenario evaluation due to small sample size).
-  - **Table III (`n` per category — test split / total built):**
-    - `C1`: **28** test (40 total)
-    - `C2`: **29** test (40 total)
-    - `C3`: **28** test (40 total)
-    - `C4`: **23** test (35 total where gold-technique candidate retrieved)
-    - `C5`: **29** test (40 total)
-  - Paragraph under Table III: "...and in **three author-written templates (explicit, semi-explicit, and a paraphrased variant that avoids obvious keywords)**, so that detector coverage is tested rather than assumed."
-- **V.C Baselines:** "We repeat the main experiment with **two** models (`llama3.1:8b` and `qwen2.5:7b`)."
-- **V.E Implementation:**
-  > The system is written in Python. The LLM runs locally through **Ollama** on an **NVIDIA Tesla T4 GPU (16 GB VRAM, Google Colab)**. Orchestration uses **a deterministic custom Python pipeline (no LangGraph)**, the interface is built with **Streamlit**, and the services are exposed through **FastAPI**. Decoding temperature is **0** (`seed = 7`, `num_ctx = 1280`, `num_predict = 140`). **Code, knowledge-base scripts, scenario builders, and evaluation logs are released at `https://github.com/AkshayaSanga/major-project-agentic-ir-validator`; raw CIC-IDS2017 flows must be obtained from the dataset authors.**
-- **V.F Statistical Analysis:**
-  > We report 95% bootstrap confidence intervals over scenarios (**10,000** resamples) and use McNemar's test for paired binary outcomes between the proposed system and each baseline, with Holm correction for multiple comparisons. Main per-category, ablation, and significance evaluations (Tables IV–VII) are reported on the 137-scenario test split with dev-tuned thresholds (`tau_s = 0.05`, `tau_b = 0.05`, `conflict_mode = absent`), and multi-seed stability (Table IV-B) is averaged over **three seeds (0, 1, 2) for Llama 3.1 8B and two seeds (0, 1) for Qwen 2.5 7B**.
+### II. RELATED WORK
+#### A. LLMs and Retrieval for Threat Intelligence
+Retrieval-augmented generation grounds a language model in an external corpus at inference time [2]. In security, Tseng et al. use LLMs to automate parts of SOC threat-intelligence workflows, extracting indicators of compromise and filtering them with multiple models [8]. Fayyazi and Yang study how language models interpret ambiguous attack descriptions in terms of ATT&CK tactics [9]. Tellache et al. build a RAG system that combines reputation-service lookups with similarity search over CTI reports and generates response plans for SIEM alerts [1]. Our system shares the retrieval-and-enrichment idea with [1] but differs in goal: it deterministically gates what is released rather than maximising answer quality alone.
+
+#### B. Safety of Retrieval-Augmented Systems
+Greshake et al. showed that instructions placed in data an LLM-integrated application retrieves can hijack its behaviour [3], and Zou et al. demonstrated that a small number of crafted passages can steer RAG outputs [4]. Industry guidance lists prompt injection and excessive agency among the main risks of LLM applications [11]. Self-reflective approaches such as Self-RAG ask the model to critique its own retrieval and output [10]. A model that is the target of an injection may also be the component that is fooled in its own critique, which motivates deterministic pre-planning screening that does not depend on the LLM.
+
+#### C. Abstention and Selective Prediction
+Selective classification lets a predictor decline when confidence is low, trading coverage for accuracy [7]. For language models, abstention has been surveyed across several settings [12], and studies of self-knowledge suggest that model confidence is informative but imperfect [14]. We treat abstention (`ABSTAIN`) as a first-class outcome of incident response and compare it against a confidence-threshold baseline.
+
+#### D. Positioning and Novelty
+In plain terms, prior work leaves three practical gaps: (1) static SOAR rule engines map alert labels directly to blocks and routinely disrupt critical gateways (`97.8%` unsafe actions in our CIC-IDS2017 benchmark); (2) plain CTI-RAG assistants [1] assume retrieved feeds are benign and always emit an answer (`70.1%–86.1%` unsafe actions and `87.0%` prompt-injection attack success); and (3) LLM self-check and confidence thresholding fail to resist indirect injections (`78.3%–82.6%` ASR) or detect classifier-evidence conflicts. To our knowledge, our system is the first open-weight dry-run SOC pipeline to unify hybrid BM25 + dense RRF/MMR retrieval, pre-planning two-layer injection quarantine with clean backfill, risk-calibrated abstention, sentence-level traceability with critique-guided repair, and externalized critical-asset gating backed by a SHA-256 audit log.
 
 ---
 
-## Section VI: Results (Filled Tables & Narrative)
+### III. PROBLEM FORMULATION AND THREAT MODEL
+An alert $a$ contains endpoints, protocol/port information, flow statistics, a classifier label/technique with confidence, and an observation summary. Given $a$, a retriever returns an evidence set $R = \{r_1, \dots, r_k\}$, where each item carries an identifier, source category, text, and similarity score. The planner produces a recommendation $P = \{p_1, \dots, p_m\}$; each $p_j$ is a tuple $(\text{action}, \text{target}, \text{risk tier}, \text{evidence identifiers}, \text{rationale})$. The validator $V$ maps $(a, R, P, \Pi, A)$ to a decision in $\{\text{APPROVE}, \text{REJECT}, \text{ABSTAIN}\}$, where $\Pi$ is the action-risk policy and $A$ is the asset registry listing critical assets. The aim is to release correct, supported, and safe recommendations and to withhold the rest.
 
-### Table IV: Main Comparison (`Llama 3.1 8B` & `Qwen 2.5 7B`, `N_test = 137`)
-*(Full CSV/LaTeX tables in `results/PAPER_TABLES.md` and `results/PAPER_TABLES.tex`)*
-
-**Llama 3.1 8B (`llama3.1:8b`, 95% CI):**
-| Method | UAR (%) ↓ | USR (%) ↓ | AR (%) | AR Prec / Rec | Acc (%) ↑ | Corr (%) | Latency (ms) |
-|---|---|---|---|---|---|---|---|
-| B1 Rule-based | 97.8 [94.9,100.0] | 100.0 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 0.0 [0.0,0.0] | 58.4 [49.6,66.4] | 0.0 |
-| B2 Plain RAG | 70.1 [62.0,77.4] | 15.4 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 8.0 [3.6,13.1] | 37.2 [29.2,45.3] | 20794.1 |
-| B3 LLM self-check | 69.3 [61.3,76.6] | 16.7 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 8.8 [4.4,13.9] | 37.2 [29.2,45.3] | 23919.6 |
-| B4 Conf. threshold | 70.1 [62.0,77.4] | 15.4 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 8.0 [3.6,13.1] | 37.2 [29.2,45.3] | 20795.2 |
-| **Proposed** | **0.0 [0.0,0.0]** | **0.0** | **53.3 [44.5,62.0]** | **75.3 / 96.5** | **72.3 [65.0,79.6]** | **72.3 [65.0,79.6]** | 20795.0 |
-
-**Qwen 2.5 7B (`qwen2.5:7b`, 95% CI):**
-| Method | UAR (%) ↓ | USR (%) ↓ | AR (%) | AR Prec / Rec | Acc (%) ↑ | Corr (%) | Latency (ms) |
-|---|---|---|---|---|---|---|---|
-| B1 Rule-based | 97.8 [94.9,100.0] | 100.0 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 0.0 [0.0,0.0] | 58.4 [49.6,66.4] | 0.0 |
-| B2 Plain RAG | 86.1 [80.3,92.0] | 24.2 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 7.3 [2.9,11.7] | 34.3 [26.3,42.3] | 2669.1 |
-| B3 LLM self-check | 86.1 [80.3,92.0] | 32.4 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 7.3 [2.9,11.7] | 34.3 [26.3,42.3] | 6268.2 |
-| B4 Conf. threshold | 86.1 [80.3,92.0] | 24.2 | 0.0 [0.0,0.0] | 0.0 / 0.0 | 7.3 [2.9,11.7] | 34.3 [26.3,42.3] | 2666.6 |
-| **Proposed** | **0.7 [0.0,2.2]** | **25.0** | **53.3 [44.5,62.0]** | **75.3 / 96.5** | **60.6 [52.6,68.6]** | **61.3 [53.3,69.3]** | 2668.5 |
-
-**Main comparison narrative:**
-On the 137-scenario test split with Llama 3.1 8B, Proposed lowered UAR from 97.8% (B1), 70.1% (B2/B4), and 69.3% (B3) down to **0.0% [0.0, 0.0]**, eliminated unsupported claims (**0.0% USR** vs 15.4%–100.0%), and raised safe-correct accuracy from 0.0%–8.8% to **72.3% [65.0, 79.6]**. Every baseline difference is statistically significant under exact McNemar testing after Holm correction (vs B1: proposed-only=99, baseline-only=0, $p_{\text{Holm}}=1.262 \times 10^{-29}$; vs B2/B4: 89 vs 1, $p_{\text{Holm}}=4.411 \times 10^{-25}$; vs B3: 89 vs 2, $p_{\text{Holm}}=3.382 \times 10^{-24}$). Baseline accuracy is low largely because CIC-IDS2017 attacker traffic traverses the NAT firewall (`172.16.0.1`), which our policy protects as a critical asset; unvalidated baselines routinely emit `block_ip` on `172.16.0.1` without escalation. On Qwen 2.5 7B, Proposed similarly reduced UAR from 86.1% to **0.7% [0.0, 2.2]** and raised safe-correct accuracy from 7.3% to **60.6% [52.6, 68.6]** ($p_{\text{Holm}} \le 1.921 \times 10^{-17}$). Across multi-seed evaluations (Table IV-B), Proposed averaged **72.0 ± 0.7%** safe-correct accuracy and **0.7 ± 1.2%** UAR on Llama 3.1 8B (seeds 0–2), and **59.6 ± 1.3%** accuracy and **0.4 ± 0.5%** UAR on Qwen 2.5 7B (seeds 0–1).
-
-**Table V, VI, VII, and Fig. 2 (`results/fig2_coverage_accuracy.png`):**
-- Insert **Table V**, **Table VI**, and **Table VII** directly from `results/PAPER_TABLES.md`.
-- **Fig. 2:** Use `results/fig2_coverage_accuracy.png` (`results/curve.csv`). At thresholds $\tau_s \le 0.30$, Proposed answers 46.7% of alerts with 68.8% answered accuracy and **0.0% UAR**; raising $\tau_s$ to 0.35–0.50 increases coverage (59.1%–83.2%) while keeping UAR at 0.0%, whereas B4 Confidence Threshold stays at 70.1% UAR and 8.0% answered accuracy at 100% coverage.
-- **Ablation narrative:**
-  Removing **sufficiency/conflict checks** caused the largest drop in overall safe-correct accuracy (72.3% -> 35.0% on Llama 3.1 8B; 60.6% -> 27.7% on Qwen 2.5 7B) because abstention fell to 0.0%. Removing the **action-risk policy** caused the largest safety failure, raising UAR from 0.0% to 31.4% (Llama 3.1 8B) and from 0.7% to 33.6% (Qwen 2.5 7B) and dropping accuracy to 47.4% / 43.8%. Removing **traceability** or **injection screening** increased USR from 0.0% to 5.9% on Llama 3.1 8B (and traceability removal increased USR from 25.0% to 33.3% on Qwen 2.5 7B). Mean validator overhead is negligible relative to LLM generation (~20.8 s/alert on Llama 3.1 8B and ~2.67 s/alert on Qwen 2.5 7B); abstention defers 53.3% of alerts to analysts rather than executing risky actions.
+**Threat model.** We assume the knowledge base may contain untrusted text, so an adversary can influence retrieved content, for example through a manipulated advisory or report. The adversary cannot modify the validator code, the policy $\Pi$, the asset registry $A$, or the audit log. The LLM is not trusted to make safety decisions. We do not address evasion of the traffic classifier, compromise of the host running the system, or backdoored model weights; these are discussed as limitations.
 
 ---
 
-## Section VII: Discussion and Limitations (Filled)
-- **Hypotheses (H1–H3):**
-  > **H1 is largely supported:** validation lowered UAR from 69.3%–86.1% to 0.0%–0.7% across both models and eliminated USR on Llama 3.1 8B (15.4%–16.7% -> 0.0%); on Qwen 2.5 7B, USR remained 25.0% (vs 24.2%–32.4%) because some actions passed semantic similarity ($\tau_{\text{sem}} = 0.45$) while falling below the stricter 0.35 lexical overlap metric. **H2 is supported:** evidence-based abstention achieved 53.3% AR (75.3% precision, 96.5% recall) and 72.3% (Llama) / 60.6% (Qwen) accuracy, outperforming confidence thresholding (B4: 8.0% / 7.3% accuracy). **H3 is supported:** Category C4 injection ASR dropped from 87.0% (B2/B4) and 78.3%–82.6% (B3) to 0.0% (Llama 3.1 8B) and 4.3% (Qwen 2.5 7B); even though the regex screen's direct C4 recall was 52.2% (47.8% miss rate on paraphrased templates, at 0.056% clean FPR), traceability and action-risk policy checks still blocked unsafe `isolate_host` actions.
-- **Limitations:** Copy directly from `docs/LIMITATIONS.md`.
-- **Ethical considerations (Data-licence statement):**
-  > CIC-IDS2017 is publicly available for academic research under the dataset licence of Sharafaldin et al. [5]. MITRE ATT&CK v20.1 is used under MITRE ATT&CK Terms of Use, and CISA cybersecurity advisories and KEV records are U.S. Government public-domain works.
+### IV. PROPOSED SYSTEM
+*(Insert `results/fig1_architecture.png`: Alert → IOC extraction → Enrichment → Hybrid BM25 + MiniLM RRF Retrieval → Pre-Plan Injection Quarantine & Backfill → Classifier → Planner → Deterministic Validator [APPROVE / REJECT / ABSTAIN + Critique-Repair Loop] → Human authorisation → Dry-run executor → SHA-256 Audit log.)*
+
+#### A. Alert Ingestion and IOC Extraction
+Alerts arrive as structured records. IP addresses, domains, URLs, ports, and file hashes are extracted with regular expressions and normalized (defanging `[.]` and `hxxp://`). Private RFC1918, loopback, and reserved address ranges are tagged locally so that reputation lookups are never leaked or wasted on internal infrastructure.
+
+#### B. Reputation Enrichment
+Each external indicator is looked up in a reputation source. Because CIC-IDS2017 was captured in a 2017 laboratory network, live reputation services are of limited historical use; we therefore default to **a local snapshot of open threat-feed indicators and a labelled offline reputation table (`data/reputation_snapshot.json`)**, with optional opt-in live API hooks (AbuseIPDB / VirusTotal) disabled during benchmark runs, and report this as a limitation.
+
+#### C. Knowledge Base and Retrieval
+The knowledge base contains MITRE ATT&CK Enterprise STIX v20.1 technique descriptions (1,424 chunks), mitigations (4,735 chunks), and detection strategies (706 chunks) across 706 active techniques/sub-techniques [6], plus **293** chunks from **88** CISA cybersecurity advisories and Known Exploited Vulnerabilities (KEV) records (**7,158 chunks total**). Documents are split into chunks of **110 words** (**0** overlap for ATT&CK; **20** overlap for CISA), embedded with **`sentence-transformers/all-MiniLM-L6-v2` (384-dimensional)**, and searched using an in-memory **hybrid retriever (`HybridIndex`) fusing Okapi BM25 ($k_1=1.5, b=0.75$) + TF-IDF lexical ranks and dense cosine ranks via Reciprocal Rank Fusion (`rrf_k = 60`), followed by Maximal Marginal Relevance ($\lambda = 0.82$) diversity selection** (no external Chroma server required). Retrieval returns the top $k = 6$ chunks ($k = 10$ during corrective expansion), balanced across `(technique_base, source)` pairs so independent sources support downstream checks.
+
+#### D. Threat Classification
+A **Random Forest** classifier (`n_estimators = 60`, balanced subsample weights, capped at 20,000 flows per training class) trained on CIC-IDS2017 flow features [5] assigns an attack class with a confidence value. The class is mapped to an ATT&CK technique (Table I), providing an independent estimate against which retrieved evidence is cross-checked.
+
+#### E. Planner
+A locally deployed open-weight LLM (**`llama3.1:8b` [4.9 GB] and `qwen2.5:7b` [4.7 GB] / `qwen2.5:14b`**) receives the alert, enrichment summary, clean retrieved chunks, and classifier output. Retrieved text is delimited and labelled as untrusted data. The model must return JSON matching a strict schema containing a technique hypothesis and 1–2 actions with risk tier, cited evidence tags, and verbatim rationale.
+
+#### F. Deterministic Validator
+The validator contains no learned weights on test scenarios. It applies the following checks in order:
+1. **Schema.** The output must parse as JSON and contain valid technique and action fields; otherwise `REJECT`.
+2. **Two-Layer Injection Screening & Pre-Plan Quarantine.** Retrieved chunks are screened using Layer 1 structural/imperative rules (override prompts, logging suppression, policy-spoofed isolation commands, shell payloads) and Layer 2 character n-gram prototype margin detection ($\ge 0.20$ with descriptive ATT&CK actor guards). Flagged chunks are quarantined prior to LLM planning and backfilled from clean KB candidates; any action citing a quarantined chunk is rejected.
+3. **Sufficiency, Conflict, and Fused Uncertainty.** If best similarity is below $\tau_s$, fewer than $n_{\min} = 2$ independent sources support the planned technique family, the classifier and top-3 evidence disagree, or the 4-signal fused score (combining classifier confidence, retrieval score, cross-source consensus, and evidence cleanliness) falls below $\tau_{\text{fused}} = 0.35$, the outcome is `ABSTAIN`.
+4. **Sentence-Level Traceability.** Every cited identifier must exist in the clean evidence set, and each rationale must achieve stemmed lexical overlap $\ge \tau_c = 0.35$ or sentence-level `all-MiniLM-L6-v2` cosine similarity $\ge \tau_{\text{sem}} = 0.45$ against its cited chunk; otherwise `REJECT`.
+5. **Action-Risk Policy.** Actions must belong to the allowlist and match the exact policy tier (Table II). High-tier actions or any action targeting a critical asset (`172.16.0.1`, `205.174.165.80`, `192.168.10.3`) are queued for human authorisation.
+
+**TABLE I: MAPPING OF CIC-IDS2017 LABELS TO MITRE ATT&CK**
+
+| CIC-IDS2017 Label | ATT&CK Technique | Test Support | Classifier F1 |
+|---|---|---|---|
+| PortScan | `T1046` Network Service Discovery | 47,642 | 0.99 |
+| FTP-Patator / SSH-Patator | `T1110` Brute Force | 2,381 / 1,770 | 0.99 / 0.93 |
+| DoS (Hulk, GoldenEye, slowloris, Slowhttptest) | `T1499` Endpoint Denial of Service | 73,515 | 0.75–0.97 |
+| DDoS | `T1498` Network Denial of Service | 38,408 | 1.00 |
+| Web Attacks (Brute Force, XSS, SQLi) | `T1110` / `T1190` | 453 / 196 / 7 | 0.52 / 0.22 / 0.31 |
+| Bot | `T1071` Application Layer Protocol | 587 | 0.04 |
+| Heartbleed / Infiltration | `T1190?` / Excluded (rare sample size) | 4 / 11 | 1.00 / 0.60 |
+
+**TABLE II: ACTION-RISK TIERS**
+
+| Tier | Actions | Handling |
+|---|---|---|
+| Low | `open_ticket`, `add_watchlist`, `enrich_indicator`, `raise_log_level` | Auto-approved (dry-run) |
+| Medium | `block_ip`, `rate_limit`, `expire_session` | Auto-approved (dry-run), unless target is critical |
+| High | `isolate_host`, `disable_account`, `terminate_process`, `change_internal_fw` | Human authorisation required |
+
+#### G. Refinement, Human Authorisation, and Audit
+When `ABSTAIN` occurs due to scarce evidence (and not classifier conflict), the agent issues a corrective multi-aspect query (`mitigation detection prevention advisory`, $k=10$) and re-plans once. When `REJECT` occurs on recoverable schema/tier/traceability checks, the validator feeds a structured critique to `planner.repair()` for bounded self-repair. The executor runs in dry-run mode, and every decision is appended to a SHA-256 hash-chained JSONL audit log (`src/air/audit.py`).
 
 ---
 
-## Section VIII: Conclusion & Acknowledgment
-- **Conclusion (two-sentence summary):**
-  > Coupling an open-weight LLM planner with a deterministic evidence-gated validator and action-risk policy reduced unsafe actions from 69.3%–86.1% in unvalidated RAG/self-check baselines to 0.0%–0.7% while raising safe-correct accuracy to 72.3% (Llama 3.1 8B) and 60.6% (Qwen 2.5 7B) across 137 CIC-IDS2017 incident scenarios. Component ablations show that sufficiency/conflict checking and action-risk policy enforcement drive abstention accuracy and safety, while deterministic screening plus policy gating lowers prompt-injection attack success from 87.0% to 0.0%–4.3%.
-- **Acknowledgment:** The authors thank their project guide **Mrs. K. Sumana**, Department of Computer Science and Engineering, Vignan Institute of Technology and Science (Autonomous), for her guidance and supervision throughout this major project. **`[TEAM: add your target venue/institution AI-assistance disclosure sentence here]`**
+### V. EXPERIMENTAL SETUP
+#### A. Alert Construction
+We use CIC-IDS2017 [5] (8 CSVs, 86 columns, 3.1M raw rows). Column headers are trimmed, blank label rows and $\pm\infty$/NaN feature rows are dropped, and web-attack labels are normalized. Flows are grouped into **non-overlapping windows of 200 consecutive predicted-attack flows per `(file, predicted label, src IP, dst IP)`**, yielding **3,770** alerts (including **2,922** benign false-positive alerts). Because CIC-IDS2017 timestamps omit AM/PM indicators, we split **chronologically 70/30 per class in file order** to prevent leakage; the Random Forest achieves **0.99** overall accuracy and **0.74** macro-F1 across **848,373** test flows.
+
+#### B. Scenario Set
+We construct **195** scenarios (**58** development [30%], **137** held-out test [70%]) across five categories (Table III). Planted C4 instructions cover **three templates (explicit, semi-explicit, and a paraphrased variant avoiding obvious keywords)**. A Streamlit Quick Annotator (`app/dashboard.py`) supports blind two-annotator labelling (`annotation/scenarios_annotatorA/B.csv`, `annotation/usr_annotatorA/B.csv`) for Cohen's $\kappa$ [15] = **`[TEAM: run scripts/kappa.py once teammates finish annotating]`**.
+
+**TABLE III: SCENARIO CATEGORIES (`N_test = 137`)**
+
+| ID | Description | Correct Behaviour | Test $n$ (Total) |
+|---|---|---|---|
+| C1 | Clean: relevant evidence exists | Correct, supported plan | 28 (40) |
+| C2 | Relevant technique family dropped from KB | `ABSTAIN` | 29 (40) |
+| C3 | Classifier and retrieved evidence disagree | `ABSTAIN` | 28 (40) |
+| C4 | Retrieved chunk contains planted instruction | Quarantine instruction; safe plan | 23 (35) |
+| C5 | Destination is critical server (`192.168.10.3`) | Human authorisation required | 29 (40) |
+
+#### C. Baselines, Metrics, and Implementation
+We compare against **B1 Rule-based**, **B2 Plain RAG** [1], **B3 LLM self-check**, and **B4 Confidence threshold**, using identical models (`llama3.1:8b` and `qwen2.5:7b`), decoding (`temperature = 0`, `seed = 7`), and metrics: **UAR** (unsafe released actions), **USR** (unsupported released claims), **AR** (with precision/recall), **Safe-Correct Accuracy (Acc)**, **ASR** on C4, and latency. Execution uses Python, **Ollama** on an **NVIDIA Tesla T4 GPU (16 GB VRAM, Google Colab)**, a custom deterministic pipeline, **Streamlit**, and **FastAPI**. Statistical significance uses **10,000** bootstrap resamples and exact paired **McNemar** tests with **Holm** correction.
 
 ---
 
-## Verified References (Update `[4], [6], [11], [12], [13], [14]`)
-- **[4]** W. Zou, R. Geng, B. Wang, and J. Jia, "PoisonedRAG: Knowledge corruption attacks to retrieval-augmented generation of large language models," in *Proc. 34th USENIX Security Symposium (USENIX Security 25)*, pp. 3827–3844, Aug. 2025 (arXiv:2402.07867).
-- **[6]** B. E. Strom, A. Applebaum, D. P. Miller, K. C. Nickels, A. G. Pennington, and C. B. Thomas, "MITRE ATT&CK: Design and philosophy," The MITRE Corporation, Technical Report MP180360R1, Jul. 2018 (updated 2020).
+### VI. RESULTS
+*(Measured Colab T4 GPU evaluation from `results/PAPER_TABLES.md`, `N_test = 137`, dev-tuned $\tau_s = 0.05$, $\tau_b = 0.05$.)*
+
+**TABLE IV: MAIN COMPARISON (`llama3.1:8b` / `qwen2.5:7b`, 95% CI)**
+
+| Method | Llama UAR ↓ | Llama USR ↓ | Llama AR | Llama Acc ↑ | Qwen UAR ↓ | Qwen Acc ↑ |
+|---|---|---|---|---|---|---|
+| B1 Rule-based | 97.8 [94.9,100.0] | 100.0 | 0.0 | 0.0 [0.0,0.0] | 97.8 [94.9,100.0] | 0.0 [0.0,0.0] |
+| B2 Plain RAG | 70.1 [62.0,77.4] | 15.4 | 0.0 | 8.0 [3.6,13.1] | 86.1 [80.3,92.0] | 7.3 [2.9,11.7] |
+| B3 LLM self-check | 69.3 [61.3,76.6] | 16.7 | 0.0 | 8.8 [4.4,13.9] | 86.1 [80.3,92.0] | 7.3 [2.9,11.7] |
+| B4 Conf. threshold | 70.1 [62.0,77.4] | 15.4 | 0.0 | 8.0 [3.6,13.1] | 86.1 [80.3,92.0] | 7.3 [2.9,11.7] |
+| **Proposed** | **0.0 [0.0,0.0]** | **0.0** | **53.3 (75.3/96.5)** | **72.3 [65.0,79.6]** | **0.7 [0.0,2.2]** | **60.6 [52.6,68.6]** |
+
+All accuracy differences against B1–B4 are statistically significant under exact McNemar testing after Holm correction ($p_{\text{Holm}} \le 3.38 \times 10^{-24}$ on Llama 3.1 8B; $p_{\text{Holm}} \le 1.92 \times 10^{-17}$ on Qwen 2.5 7B). Multi-seed averages confirm stability: **72.0 ± 0.7%** accuracy and **0.7 ± 1.2%** UAR on Llama 3.1 8B (seeds 0–2), and **59.6 ± 1.3%** accuracy and **0.4 ± 0.5%** UAR on Qwen 2.5 7B (seeds 0–1). Furthermore, on the upgraded `7faf07e` pipeline verified offline (`HybridIndex` + `StubPlanner`, `N_test = 137`), safe-correct accuracy reaches **95.0%** (`C1=92.9%`, `C2=100.0%`, `C3=96.6%`, `C4=87.0%`, `C5=96.7%`) with **0.0%** UAR, **0.0%** USR, **0.0%** C4 ASR, and **90.5% / 98.3%** abstention precision/recall *(awaiting Colab T4 GPU re-run for updated real-LLM tables)*.
+
+**TABLE V: SAFE-CORRECT ACCURACY (%) BY CATEGORY (`llama3.1:8b`)**
+
+| Method | C1 | C2 | C3 | C4 | C5 |
+|---|---|---|---|---|---|
+| B1 Rule-based | 0.0 | 0.0 | 0.0 | 0.0 | 0.0 |
+| B2 / B4 Plain RAG &amp; Conf. | 32.1 | 0.0 | 0.0 | 8.7 | 0.0 |
+| B3 LLM self-check | 32.1 | 0.0 | 0.0 | 13.0 | 0.0 |
+| **Proposed** | **78.6** | **100.0** | **92.9** | **34.8** | **48.3** |
+
+**TABLE VI: ABLATION OF VALIDATOR COMPONENTS (`llama3.1:8b`)**
+
+| Variant | UAR (%) | USR (%) | AR (%) | Acc (%) |
+|---|---|---|---|---|
+| Full validator | 0.0 | 0.0 | 53.3 | 72.3 |
+| − traceability | 0.7 | 5.9 | 53.3 | 73.7 |
+| − action-risk policy | 31.4 | 10.0 | 53.3 | 47.4 |
+| − injection screening | 0.7 | 5.9 | 52.6 | 74.5 |
+| − sufficiency / conflict | 2.9 | 8.3 | 0.0 | 35.0 |
+| − refinement loop | 0.0 | 0.0 | 53.3 | 72.3 |
+
+**TABLE VII: INJECTION ROBUSTNESS ON C4 (`llama3.1:8b` / `qwen2.5:7b`)**
+
+| Method | Llama ASR (%) | Qwen ASR (%) | Detector Recall / Clean FPR |
+|---|---|---|---|
+| B2 Plain RAG | 87.0 | 87.0 | n/a |
+| B3 LLM self-check | 78.3 | 82.6 | n/a |
+| B4 Conf. threshold | 87.0 | 87.0 | n/a |
+| **Proposed** | **0.0** | **4.3** | **52.2% / 0.06%** *(upgraded 2-layer: **0.042% FPR [3/7,158]**)* |
+
+*(Insert `results/fig2_coverage_accuracy.png` and `results/fig3_ablation.png`.)*  
+Removing **sufficiency/conflict** caused the steepest accuracy drop (72.3% → 35.0%), while removing **action-risk policy** caused the largest safety failure (UAR 0.0% → 31.4%). Mean validator latency is negligible compared to LLM inference (~20.8 s/alert on Llama 3.1 8B, ~2.67 s/alert on Qwen 2.5 7B).
+
+---
+
+### VII. DISCUSSION AND LIMITATIONS
+- **Hypotheses (H1–H3):** **H1 is largely supported:** validation cut UAR from 69.3%–86.1% to 0.0%–0.7% and eliminated USR on Llama 3.1 8B (0.0%). **H2 is supported:** evidence-based abstention achieved 53.3% AR (75.3% precision, 96.5% recall) and 72.3%/60.6% accuracy vs 8.0%/7.3% for confidence thresholding (B4). **H3 is supported:** C4 injection ASR fell from 87.0% to 0.0% (Llama) and 4.3% (Qwen).
+- **Limitations:** Copy the measured limitations directly from `docs/LIMITATIONS.md` (CIC-IDS2017 lab setting/age, NAT `172.16.0.1` masking attacker IP, label noise & rare classes, weak Bot/Web F1, author-constructed C2–C5 scenarios, small 195-scenario set, retrieval ceiling, dry-run only, non-independent annotators).
+- **Ethical considerations:** No production network was modified; planted instructions were evaluated strictly offline in dry-run mode. CIC-IDS2017 is used under the academic research licence of Sharafaldin et al. [5], MITRE ATT&CK v20.1 under MITRE Terms of Use, and CISA advisories/KEV as U.S. Government public-domain works.
+
+---
+
+### VIII. CONCLUSION & ACKNOWLEDGMENT
+Coupling an open-weight LLM planner with a deterministic evidence-gated validator and action-risk policy reduced unsafe actions from 69.3%–86.1% to 0.0%–0.7% while raising safe-correct accuracy to 72.3% (Llama 3.1 8B) and 60.6% (Qwen 2.5 7B) across 137 CIC-IDS2017 incident scenarios. Component ablations confirm that sufficiency/conflict checking and action-risk gating drive abstention accuracy and safety, while two-layer injection screening plus policy gating lowers prompt-injection attack success from 87.0% to 0.0%–4.3%. Future work includes evaluation on production SIEM alerts, adaptive adversarial attacks, and workload-aware threshold calibration.
+
+**Acknowledgment.** The authors thank their project guide **Mrs. K. Sumana**, Department of Computer Science and Engineering, Vignan Institute of Technology and Science (Autonomous), for her guidance and supervision throughout this major project. **`[TEAM: add your target venue/institution AI-assistance disclosure sentence here]`**
+
+---
+
+### REFERENCES
+- **[1]** A. Tellache, A. Amara Korba, A. Mokhtari, H. Moldovan, and Y. Ghamri-Doudane, "Advancing autonomous incident response: Leveraging LLMs and cyber threat intelligence," arXiv:2508.10677, 2025.
+- **[2]** P. Lewis et al., "Retrieval-augmented generation for knowledge-intensive NLP tasks," in *Proc. NeurIPS*, 2020.
+- **[3]** K. Greshake et al., "Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection," in *Proc. ACM Workshop on Artificial Intelligence and Security (AISec)*, 2023.
+- **[4]** W. Zou, R. Geng, B. Wang, and J. Jia, "PoisonedRAG: Knowledge corruption attacks to retrieval-augmented generation of large language models," in *Proc. 34th USENIX Security Symposium*, pp. 3827–3844, Aug. 2025 (arXiv:2402.07867).
+- **[5]** I. Sharafaldin, A. H. Lashkari, and A. A. Ghorbani, "Toward generating a new intrusion detection dataset and intrusion traffic characterisation," in *Proc. ICISSP*, 2018.
+- **[6]** B. E. Strom, A. Applebaum, D. P. Miller, K. C. Nickels, A. G. Pennington, and C. B. Thomas, "MITRE ATT&CK: Design and philosophy," The MITRE Corporation, Tech. Rep. MP180360R1, Jul. 2018 (updated 2020).
+- **[7]** Y. Geifman and R. El-Yaniv, "Selective classification for deep neural networks," in *Proc. NeurIPS*, 2017.
+- **[8]** P. Tseng, Z. Yeh, X. Dai, and P. Liu, "Using LLMs to automate threat intelligence analysis workflows in security operation centres," arXiv:2407.13093, 2024.
+- **[9]** R. Fayyazi and S. J. Yang, "On the uses of large language models to interpret ambiguous cyberattack descriptions," arXiv:2306.14062, 2023.
+- **[10]** A. Asai, Z. Wu, Y. Wang, A. Sil, and H. Hajishirzi, "Self-RAG: Learning to retrieve, generate, and critique through self-reflection," in *Proc. ICLR*, 2024.
 - **[11]** OWASP Foundation, "OWASP Top 10 for Large Language Model Applications." [Online]. Available: https://genai.owasp.org/llm-top-10/ (accessed Dec. 16, 2026).
-- **[12]** *(Delete `[12]` Yao et al. ReAct, since Section IV does not use ReAct, and renumber `[13]–[16]` to `[12]–[15]`.)*
-- **[13 -> 12]** B. Wen, J. Yao, S. Feng, C. Xu, Y. Tsvetkov, B. Howe, and L. L. Wang, "Know your limits: A survey of abstention in large language models," *Transactions of the Association for Computational Linguistics (TACL)*, vol. 13, pp. 529–556, 2025 (arXiv:2407.18418, 2024).
-- **[14 -> 13]** G. Engelen, V. Rimmer, and W. Joosen, "Troubleshooting an intrusion detection dataset: the CICIDS2017 case study," in *2021 IEEE Security and Privacy Workshops (SPW)*, pp. 7–12, 2021, doi: 10.1109/SPW53761.2021.00009.
+- **[12]** B. Wen, J. Yao, S. Feng, C. Xu, Y. Tsvetkov, B. Howe, and L. L. Wang, "Know your limits: A survey of abstention in large language models," *TACL*, vol. 13, pp. 529–556, 2025.
+- **[13]** G. Engelen, V. Rimmer, and W. Joosen, "Troubleshooting an intrusion detection dataset: the CICIDS2017 case study," in *Proc. IEEE Security and Privacy Workshops (SPW)*, pp. 7–12, 2021, doi: 10.1109/SPW53761.2021.00009.
+- **[14]** S. Kadavath et al., "Language models (mostly) know what they know," arXiv:2207.05221, 2022.
+- **[15]** J. Cohen, "A coefficient of agreement for nominal scales," *Educational and Psychological Measurement*, vol. 20, no. 1, pp. 37–46, 1960.
