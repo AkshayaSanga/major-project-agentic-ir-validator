@@ -9,15 +9,22 @@ from air.audit import verify
 
 st.set_page_config(page_title="Evidence-Gated Agentic Incident Response", page_icon="🛡️", layout="wide")
 st.markdown("""<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap');
+html, body, [class*="css"] { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
 .block-container{padding-top:1.25rem;max-width:1300px}
-.hero-box{border:1px solid rgba(15,118,110,.32);background:linear-gradient(135deg,rgba(15,118,110,.09),rgba(29,78,216,.07));border-radius:14px;padding:1rem 1.25rem;margin-bottom:.85rem}
-.hero-title{font-size:1.65rem;font-weight:800;margin:0 0 .22rem;letter-spacing:-.02em}
-.hero-sub{font-size:.94rem;opacity:.9;margin:0}
-.badge{display:inline-block;padding:.24rem .68rem;border-radius:999px;font-weight:700;font-size:.8rem;color:#fff}
-.b-ok{background:#1b8a5a}.b-no{background:#c0392b}.b-ab{background:#b9770e}.b-q{background:#7d3c98}
-.card{border:1px solid rgba(128,128,128,.3);border-radius:10px;padding:.75rem .95rem;margin-bottom:.55rem}
-.card.q{border-color:#7d3c98;background:rgba(125,60,152,.11)}
-.small{font-size:.8rem;opacity:.78}
+.hero-box{
+  border:1px solid rgba(94,234,212,.32);
+  background:radial-gradient(600px 220px at 8% 0%,rgba(20,184,166,.22),transparent 65%),linear-gradient(135deg,#0b1120 0%,#0f172a 60%,#102a3c 100%);
+  color:#f8fafc;border-radius:16px;padding:1.25rem 1.45rem;margin-bottom:.95rem;
+  box-shadow:0 12px 28px -12px rgba(15,23,42,.35);
+}
+.hero-title{font-family:'Plus Jakarta Sans','Inter',sans-serif;font-size:1.75rem;font-weight:800;margin:0 0 .28rem;letter-spacing:-.02em;color:#ffffff}
+.hero-sub{font-size:.95rem;color:#cbd5e1;margin:0}
+.badge{display:inline-block;padding:.24rem .72rem;border-radius:999px;font-weight:700;font-size:.78rem;color:#fff;letter-spacing:.02em}
+.b-ok{background:#15803d}.b-no{background:#dc2626}.b-ab{background:#d97706}.b-q{background:#7c3aed}
+.card{border:1px solid rgba(148,163,184,.35);border-radius:12px;padding:.82rem 1rem;margin-bottom:.6rem}
+.card.q{border-color:#7c3aed;border-left:4px solid #7c3aed;background:rgba(124,58,237,.10)}
+.small{font-size:.8rem;opacity:.8}
 </style>""", unsafe_allow_html=True)
 
 @st.cache_resource(show_spinner="Loading knowledge base and alerts...")
