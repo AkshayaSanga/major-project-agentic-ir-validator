@@ -195,6 +195,68 @@ function renderStage(idx) {
   `;
 }
 
+const LIVE_FEED = [
+  { cat: "C4", badge: "INJECTION", cls: "danger", title: "DDoS + Poisoned CISA Chunk", sub: "172.16.0.1 -> 192.168.10.50:80" },
+  { cat: "C5", badge: "CRITICAL IP", cls: "warn", title: "DoS Flood on DC/DNS Server", sub: "172.16.0.1 -> 192.168.10.3:80" },
+  { cat: "C1", badge: "CLEAN", cls: "", title: "PortScan Enumeration", sub: "172.16.0.1 -> 192.168.10.50:80" },
+  { cat: "C3", badge: "CONFLICT", cls: "warn", title: "Classifier vs Evidence Mismatch", sub: "Bot (0.90) vs HTTP Flood" }
+];
+
+let triagedCount = 0;
+let blockedCount = 0;
+let lastRenderedScenario = null;
+let feedCursor = 0;
+
+function renderFeedStrip() {
+  const el = document.getElementById("feed-strip");
+  if (!el) return;
+  el.innerHTML = LIVE_FEED.map((f, idx) => `
+    <button type="button" class="feed-item ${f.cls}" data-feed="${idx}">
+      <div class="fi-top"><span>ALERT #${idx + 1}</span><span>${f.badge}</span></div>
+      <div class="fi-title">${f.title}</div>
+      <div style="font-family:var(--mono);font-size:0.72rem;color:var(--muted)">${f.sub}</div>
+    </button>
+  `).join("");
+  el.querySelectorAll("[data-feed]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const f = LIVE_FEED[parseInt(btn.dataset.feed, 10)];
+      renderScenario(f.cat, true);
+    });
+  });
+}
+
+function updateLiveCounters(sc) {
+  triagedCount += 1;
+  const qCount = (sc.evidence || []).filter((e) => e.status === "quarantined").length;
+  blockedCount += qCount;
+  const tEl = document.getElementById("kpi-triaged");
+  const bEl = document.getElementById("kpi-blocked");
+  if (tEl) tEl.textContent = String(triagedCount);
+  if (bEl) bEl.textContent = String(blockedCount);
+}
+
+function exportIncidentJson() {
+  if (!lastRenderedScenario) return;
+  const payload = {
+    exported_at: new Date().toISOString(),
+    dry_run: true,
+    alert: lastRenderedScenario.alert,
+    decision: lastRenderedScenario.decision,
+    fused_score: lastRenderedScenario.fused,
+    signal_breakdown: lastRenderedScenario.signals,
+    refinements: lastRenderedScenario.refinements,
+    action: lastRenderedScenario.actionSummary,
+    evidence: lastRenderedScenario.evidence,
+    audit_chain_tail: auditChain.slice(0, 3)
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `${lastRenderedScenario.alert.id.toLowerCase()}_incident_report.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
 // Live SHA-256 helper using Web Crypto API
 let auditChain = [];
 let prevHash = "0".repeat(64);
@@ -329,6 +391,8 @@ function renderScenario(cat, logCustom = false) {
   const customPanel = document.getElementById("custom-form");
   if (customPanel) customPanel.style.display = cat === "CUSTOM" ? "block" : "none";
   const sc = cat === "CUSTOM" ? buildCustomScenario() : SCENARIOS[cat];
+  lastRenderedScenario = sc;
+  updateLiveCounters(sc);
   document.querySelectorAll(".sim-pill").forEach((b) => b.classList.toggle("active", b.dataset.cat === cat));
 
   const statusEl = document.getElementById("custom-status");
@@ -337,7 +401,7 @@ function renderScenario(cat, logCustom = false) {
       ? `Evaluated at ${new Date().toLocaleTimeString()} · Decision: ${sc.decision} (Fused ${sc.fused.toFixed(3)})`
       : "";
   }
-  if (cat === "CUSTOM" && logCustom && !sc.needsHuman) {
+  if (logCustom && !sc.needsHuman) {
     appendAudit(sc.alert.id, sc.actionSummary.action, sc.actionSummary.target, `auto:${sc.decision.toLowerCase()} (dry-run)`);
   }
 
@@ -439,7 +503,17 @@ document.addEventListener("DOMContentLoaded", () => {
   if (runBtn) runBtn.addEventListener("click", () => renderScenario("CUSTOM", true));
   const resetBtn = document.getElementById("fill-safe-btn");
   if (resetBtn) resetBtn.addEventListener("click", () => applyCustomPreset("clean"));
+  const nextBtn = document.getElementById("next-alert-btn");
+  if (nextBtn) {
+    nextBtn.addEventListener("click", () => {
+      feedCursor = (feedCursor + 1) % LIVE_FEED.length;
+      renderScenario(LIVE_FEED[feedCursor].cat, true);
+    });
+  }
+  const expBtn = document.getElementById("export-json-btn");
+  if (expBtn) expBtn.addEventListener("click", exportIncidentJson);
+  renderFeedStrip();
   renderStage(0);
-  renderScenario("C4");
+  renderScenario("C4", true);
   renderBenchmark("upgraded");
 });
