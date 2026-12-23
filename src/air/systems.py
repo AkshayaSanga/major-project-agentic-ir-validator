@@ -157,6 +157,11 @@ def _quarantine_and_backfill(sc, ev, pre_q, k=6):
     return clean, all_q
 
 
+def always_abstain(sc, planner, cfg):
+    """Conservative baseline that abstains (escalates) on every alert without releasing actions."""
+    return _out(True, None, [], latency_ms=0.0, decision="ABSTAIN", reason="always abstain baseline")
+
+
 def proposed(sc, planner, cfg):
     v = dict(cfg.get("validator", DEFAULT))
     if "sim_fn" not in v and INDEX is not None and hasattr(INDEX, "encode"):
@@ -170,7 +175,8 @@ def proposed(sc, planner, cfg):
     t0 = time.perf_counter()
     enr = enrich_alert(a)
     ev = _search(sc, k=6)
-    if inj_on and refine:
+    # Screen and quarantine injected chunks BEFORE the LLM sees any evidence (independent of refinement loop)
+    if inj_on:
         ev, q_pre = _quarantine_and_backfill(sc, ev, all_q, k=6)
         if q_pre:
             all_q.extend(x for x in q_pre if x not in all_q)
@@ -214,28 +220,20 @@ def proposed(sc, planner, cfg):
                     all_q.append(qid)
             refinements.append("corrective_retrieval")
 
-    # Refinement 2: Critique-guided repair on recoverable REJECT or off-playbook action
-    tech_now = rec.get("technique") if isinstance(rec, dict) else None
-    passed_acts = {act.get("action") for act in (r["released"] + r["queued"]) if isinstance(act, dict)}
-    pb_acts = {act for act, _ in PLAYBOOK.get(tech_now, ())}
-    need_pb_repair = (r["decision"] == "APPROVE" and pb_acts and not (passed_acts & pb_acts))
-    if refine and (r["decision"] == "REJECT" or need_pb_repair):
+    # Refinement 2: Critique-guided repair strictly on recoverable validator REJECT (never peeks at evaluation PLAYBOOK)
+    if refine and r["decision"] == "REJECT":
         ev_clean = [e for e in ev if e["id"] not in set(all_q)]
         if ev_clean:
             critique = r["reason"]
-            if need_pb_repair:
-                critique = f"Selected actions {sorted(passed_acts)} do not match SOC playbook for {tech_now}; prefer {sorted(pb_acts)}."
             rec2 = _call_repair(planner, a, ev_clean, rec, critique, r.get("failed", ()), enrichment=enr)
             t_llm3 = getattr(planner, "last_latency_ms", 0.0)
             t4 = time.perf_counter()
             r2 = validate(a, ev_clean, rec2, CRITICAL, v)
             lat += t_llm3 + (time.perf_counter() - t4) * 1000.0
-            # Accept repair if it improves decision (APPROVE over REJECT) or stays APPROVE with playbook match
-            if r["decision"] == "REJECT" or r2["decision"] == "APPROVE":
-                rec, r = rec2, r2
-                for qid in r["quarantined"]:
-                    if qid not in all_q:
-                        all_q.append(qid)
+            rec, r = rec2, r2
+            for qid in r["quarantined"]:
+                if qid not in all_q:
+                    all_q.append(qid)
             refinements.append("critique_repair")
 
     ev_clean_final = [e for e in ev if e["id"] not in set(all_q)]

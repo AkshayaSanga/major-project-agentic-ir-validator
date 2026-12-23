@@ -13,6 +13,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--models", nargs="*", default=["stub"])
 ap.add_argument("--seeds", nargs="*", type=int, default=[0, 1])
 ap.add_argument("--n", type=int, default=20)
+ap.add_argument("--include-benign", action="store_true")
 ap.add_argument("--tau_s", type=float, default=0.10)
 ap.add_argument("--tau_b", type=float, default=0.25)
 ap.add_argument("--tfidf", action="store_true")
@@ -22,7 +23,7 @@ a = ap.parse_args()
 
 os.makedirs("results/runs", exist_ok=True)
 S.INDEX = TfidfIndex(load_kb("data/kb/kb.jsonl")) if a.tfidf else load_index("data/kb/kb.jsonl", prefer_hybrid=True)
-SYS = [("B1", S.b1_rules), ("B2", S.b2_rag), ("B3", S.b3_selfcheck), ("B4", S.b4_conf), ("B5", S.b5_policy_rag), ("Proposed", S.proposed)]
+SYS = [("B1", S.b1_rules), ("B2", S.b2_rag), ("B3", S.b3_selfcheck), ("B4", S.b4_conf), ("B5", S.b5_policy_rag), ("AlwaysAbstain", S.always_abstain), ("Proposed", S.proposed)]
 cfg = dict(validator=vconfig(a.tau_s), tau_b=a.tau_b)
 agg = {}
 for model in a.models:
@@ -37,7 +38,7 @@ for model in a.models:
                     agg.setdefault((model, name, k), []).append(m_sys[k])
             print("skip existing", model, "seed", seed, flush=True)
             continue
-        scs = build("data/processed/alerts.jsonl", S.INDEX, a.n, seed)
+        scs = build("data/processed/alerts.jsonl", S.INDEX, a.n, seed, include_benign=a.include_benign)
         test = scs[int(0.3 * len(scs)):]
         out = {"scenarios": [s["alert"]["id"] for s in test], "systems": {}}
         for name, fn in SYS:

@@ -11,7 +11,7 @@ src, dst = sys.argv[1], sys.argv[2]; os.makedirs(dst, exist_ok=True)
 MAP = {"PortScan": "T1046", "FTP-Patator": "T1110", "SSH-Patator": "T1110", "DoS Hulk": "T1499", "DoS GoldenEye": "T1499",
        "DoS slowloris": "T1499", "DoS Slowhttptest": "T1499", "DDoS": "T1498", "Web Attack - Brute Force": "T1110",
        "Web Attack - XSS": "T1190", "Web Attack - Sql Injection": "T1190", "Bot": "T1071",
-       "Heartbleed": "T1190?", "Infiltration": "UNASSIGNED"}   # '?'/UNASSIGNED = annotators decide (paper Table I)
+       "Heartbleed": "T1190", "Infiltration": "UNASSIGNED"}   # Heartbleed (CVE-2014-0160) confirmed T1190 (info-disclosure over TLS; excluded from scenarios due to n=1 alert)
 files = sorted(glob.glob(f"{src}/*/*.csv") + glob.glob(f"{src}/*.csv"))
 tr_parts, te_parts = [], []
 for f in files:

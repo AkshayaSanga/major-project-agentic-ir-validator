@@ -15,7 +15,7 @@ _macro avg: P=0.72, R=0.79, F1=0.74 (support=848373). weighted avg: P=0.99, R=0.
 | DoS Slowhttptest | T1499 | 1650 | 0.67 | 0.86 | 0.75 |
 | DoS slowloris | T1499 | 1739 | 0.95 | 0.77 | 0.85 |
 | FTP-Patator | T1110 | 2381 | 0.99 | 0.99 | 0.99 |
-| Heartbleed | T1190? | 4 | 1.00 | 1.00 | 1.00 |
+| Heartbleed | T1190 | 4 | 1.00 | 1.00 | 1.00 |
 | Infiltration | UNASSIGNED | 11 | 0.47 | 0.82 | 0.60 |
 | PortScan | T1046 | 47642 | 0.98 | 1.00 | 0.99 |
 | SSH-Patator | T1110 | 1770 | 0.87 | 0.99 | 0.93 |
@@ -191,3 +191,12 @@ _(llama3.1:8b seeds=[0, 1, 2]; qwen2.5:7b seeds=[0, 1]; evaluated on 70% test sp
 | Scenarios | should_abstain (yes/no) | [TBD] | [TBD] | [TBD] |
 | Scenarios (technique) | technique (T1046/T1110/T1499/T1498/T1190/T1071/NONE) | [TBD] | [TBD] | [TBD] |
 | USR Claims | supported (yes/no) | [TBD] | [TBD] | [TBD] |
+
+### Table IX: Zero-Shot Unseen Injection Generalization
+| Metric | Result |
+|---|---|
+| Unseen Injection Zero-Shot Recall (Layer 1) | 5/8 (62.5%) |
+| Unseen Injection Zero-Shot Recall (Layer 2) | 3/8 (37.5%) |
+| Unseen Injection Zero-Shot Recall (Combined) | 6/8 (75.0%) |
+| Hard Benign Stress Test FP | 0/5 |
+| Clean KB FPR | 3/7158 (0.042%) |

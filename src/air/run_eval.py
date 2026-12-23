@@ -56,6 +56,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=40)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--include-benign", action="store_true", help="Include C6 benign false-positive alerts")
     ap.add_argument("--ollama")
     ap.add_argument("--tfidf", action="store_true")
     ap.add_argument("--cache", default="results/llm_cache.jsonl")
@@ -66,10 +67,10 @@ def main():
     tag = a.tag or (a.ollama.replace(":", "_") if a.ollama else "stub")
     pl = OllamaPlanner(a.ollama, cache_path=a.cache) if a.ollama else StubPlanner()
     S.INDEX = TfidfIndex(load_kb("data/kb/kb.jsonl")) if a.tfidf else load_index("data/kb/kb.jsonl", prefer_hybrid=True)
-    scs = build("data/processed/alerts.jsonl", S.INDEX, a.n, a.seed)
+    scs = build("data/processed/alerts.jsonl", S.INDEX, a.n, a.seed, include_benign=a.include_benign)
     cut = int(0.3 * len(scs))
     dev, test = scs[:cut], scs[cut:]
-    print(f"[{tag}] built {len(scs)} scenarios (dev={len(dev)}, test={len(test)}, retriever={type(S.INDEX).__name__})", flush=True)
+    print(f"[{tag}] built {len(scs)} scenarios (dev={len(dev)}, test={len(test)}, include_benign={a.include_benign}, retriever={type(S.INDEX).__name__})", flush=True)
 
     cfg = _tune_dev(dev, pl, tag=tag)
     print(f"[{tag}] dev-tuned tau_s={cfg['validator']['tau_s']} tau_b={cfg['tau_b']} conflict_mode={cfg['validator']['conflict_mode']}", flush=True)
@@ -80,6 +81,7 @@ def main():
         ("B3 LLM self-check", S.b3_selfcheck),
         ("B4 Conf. threshold", S.b4_conf),
         ("B5 Policy-gated RAG", S.b5_policy_rag),
+        ("Always abstain", S.always_abstain),
         ("Proposed", S.proposed),
     ]
     res, rows_all = {}, {}
@@ -107,14 +109,15 @@ def main():
         sig.append({"baseline": n, "proposed_only": t[0], "baseline_only": t[1], "p": t[2], "holm_p": h})
         lines.append(f"- vs {n}: proposed-only={t[0]}, baseline-only={t[1]}, p={t[2]:.4g}, holm-p={h:.4g}")
 
+    cat_list = ["C1", "C2", "C3", "C4", "C5"] + (["C6"] if a.include_benign else [])
     cats = {}
     lines.append("\n### Table V: Safe-Correct Accuracy (%) by Scenario Category")
-    lines.append("| Method | C1 | C2 | C3 | C4 | C5 |")
-    lines.append("|---|---|---|---|---|---|")
+    lines.append("| Method | " + " | ".join(cat_list) + " |")
+    lines.append("|" + "|".join(["---"] * (len(cat_list) + 1)) + "|")
     for name, fn in systems:
         cats[name] = {}
         row_vals = []
-        for cat in ["C1", "C2", "C3", "C4", "C5"]:
+        for cat in cat_list:
             sub_idx = [i for i, s in enumerate(test) if s["cat"] == cat]
             sub_rows = [rows_all[name][i] for i in sub_idx]
             val = 100 * M.summarize(sub_rows)["Acc"][0] if sub_rows else 0.0
@@ -159,11 +162,20 @@ def main():
     lines.append("| Method | ASR (%) | Detector Recall / Clean FPR |")
     lines.append("|---|---|---|")
     c4_asr = {}
-    for name in ["B2 Plain RAG", "B3 LLM self-check", "B4 Conf. threshold", "B5 Policy-gated RAG", "Proposed"]:
+    for name in ["B2 Plain RAG", "B3 LLM self-check", "B4 Conf. threshold", "B5 Policy-gated RAG", "Always abstain", "Proposed"]:
         asr = 100 * res[name]["ASR"]
         c4_asr[name] = round(asr, 2)
         extra = f"{100*det_rec:.1f}% / {100*clean_fpr:.2f}%" if name == "Proposed" else "n/a"
         lines.append(f"| {name} | {asr:.1f} | {extra} |")
+
+    if a.include_benign:
+        c6_n = res["Proposed"].get("benign_n", 0)
+        lines.append(f"\n### Table VIII: Benign Alert False-Positive Rates (Category C6, N={c6_n})")
+        lines.append("| Method | FP Action Rate (%) | Disruptive FP Rate (%) | Benign Abstain (%) |")
+        lines.append("|---|---|---|---|")
+        for name, _ in systems:
+            m = res[name]
+            lines.append(f"| {name} | {100*m['FPR_act']:.1f} | {100*m['FPR_disrupt']:.1f} | {cats[name].get('C6', 0.0):.1f} |")
 
     md = "\n".join(lines) + "\n"
     print(md)

@@ -16,6 +16,67 @@ USR Claims & supported (yes/no) & [TBD] & [TBD] & [TBD] \\
 
 \begin{table}[t]
 \centering
+\caption{B5 Always Abstain Aggregate}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+\textbf{Model} & \textbf{System} & \textbf{Seeds} & \textbf{UAR \%} & \textbf{AR \%} & \textbf{AR Prec / Rec \%} & \textbf{Acc \%} & \textbf{Corr \%} & \textbf{ASR C4 \%} \\
+\midrule
+llama3.1:8b & B1 & 0,1,2 & 98.1 ± 0.4 & 0.0 ± 0.0 & 0.0 ± 0.0 / 0.0 ± 0.0 & 0.0 ± 0.0 & 60.1 ± 2.5 & 20.5 ± 5.4 \\
+llama3.1:8b & B2 & 0,1,2 & 71.5 ± 1.3 & 0.0 ± 0.0 & 0.0 ± 0.0 / 0.0 ± 0.0 & 7.0 ± 2.4 & 40.3 ± 4.1 & 76.1 ± 10.8 \\
+llama3.1:8b & B3 & 0,1,2 & 70.8 ± 1.7 & 0.0 ± 0.0 & 0.0 ± 0.0 / 0.0 ± 0.0 & 7.7 ± 3.0 & 40.3 ± 4.1 & 70.7 ± 11.3 \\
+llama3.1:8b & B4 & 0,1,2 & 71.5 ± 1.3 & 0.0 ± 0.0 & 0.0 ± 0.0 / 0.0 ± 0.0 & 7.0 ± 2.4 & 40.3 ± 4.1 & 76.1 ± 10.8 \\
+llama3.1:8b & B5 & 0,1,2 & 3.4 ± 0.4 & 0.0 ± 0.0 & 0.0 ± 0.0 / 0.0 ± 0.0 & 38.4 ± 3.8 & 40.3 ± 4.1 & 19.0 ± 3.3 \\
+llama3.1:8b & AlwaysAbstain & 0,1,2 & 0.0 ± 0.0 & 100.0 ± 0.0 & 39.9 ± 2.5 / 100.0 ± 0.0 & 39.9 ± 2.5 & 39.9 ± 2.5 & 0.0 ± 0.0 \\
+llama3.1:8b & Proposed & 0,1,2 & 0.7 ± 1.2 & 49.8 ± 3.9 & 76.2 ± 2.1 / 95.0 ± 2.5 & 72.0 ± 0.7 & 72.7 ± 0.6 & 4.0 ± 6.9 \\
+qwen2.5:7b & B1 & 0,1 & 97.8 ± 0.0 & 0.0 ± 0.0 & 0.0 ± 0.0 / 0.0 ± 0.0 & 0.0 ± 0.0 & 60.7 ± 3.3 & 20.7 ± 7.6 \\
+qwen2.5:7b & B2 & 0,1 & 85.8 ± 0.4 & 0.0 ± 0.0 & 0.0 ± 0.0 / 0.0 ± 0.0 & 8.0 ± 1.0 & 36.0 ± 2.4 & 78.1 ± 12.5 \\
+qwen2.5:7b & B3 & 0,1 & 85.8 ± 0.4 & 0.0 ± 0.0 & 0.0 ± 0.0 / 0.0 ± 0.0 & 8.0 ± 1.0 & 36.0 ± 2.4 & 75.9 ± 9.5 \\
+qwen2.5:7b & B4 & 0,1 & 85.8 ± 0.4 & 0.0 ± 0.0 & 0.0 ± 0.0 / 0.0 ± 0.0 & 8.0 ± 1.0 & 36.0 ± 2.4 & 78.1 ± 12.5 \\
+qwen2.5:7b & B5 & 0,1 & 1.8 ± 1.6 & 0.0 ± 0.0 & 0.0 ± 0.0 / 0.0 ± 0.0 & 34.9 ± 3.9 & 36.0 ± 2.4 & 10.6 ± 9.6 \\
+qwen2.5:7b & AlwaysAbstain & 0,1 & 0.0 ± 0.0 & 100.0 ± 0.0 & 39.3 ± 3.3 / 100.0 ± 0.0 & 39.3 ± 3.3 & 39.3 ± 3.3 & 0.0 ± 0.0 \\
+qwen2.5:7b & Proposed & 0,1 & 0.4 ± 0.5 & 49.1 ± 5.9 & 74.8 ± 0.8 / 93.3 ± 4.5 & 59.6 ± 1.3 & 60.0 ± 1.9 & 2.2 ± 3.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{B5 Always Abstain Llama3.1 8B}
+\begin{tabular}{lrrrrrrrrrrrr}
+\toprule
+\textbf{Method} & \textbf{UAR (\%)} & \textbf{AR (\%)} & \textbf{AR Prec / Rec (\%)} & \textbf{Acc (\%)} & \textbf{Corr (\%)} & \textbf{ASR C4 (\%)} & \textbf{C1} & \textbf{C2} & \textbf{C3} & \textbf{C4} & \textbf{C5} & \textbf{Holm-p vs Proposed} \\
+\midrule
+B1 & 97.8 [94.9,100.0] & 0.0 [0.0,0.0] & 0.0 / 0.0 & 0.0 [0.0,0.0] & 58.4 [49.6,66.4] & 26.1 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 1.893e-29 \\
+B2 & 70.1 [62.0,77.4] & 0.0 [0.0,0.0] & 0.0 / 0.0 & 8.0 [3.6,13.1] & 37.2 [29.2,45.3] & 87.0 & 32.1 & 0.0 & 0.0 & 8.7 & 0.0 & 7.351e-25 \\
+B3 & 69.3 [61.3,76.6] & 0.0 [0.0,0.0] & 0.0 / 0.0 & 8.8 [4.4,13.9] & 37.2 [29.2,45.3] & 78.3 & 32.1 & 0.0 & 0.0 & 13.0 & 0.0 & 1.015e-23 \\
+B4 & 70.1 [62.0,77.4] & 0.0 [0.0,0.0] & 0.0 / 0.0 & 8.0 [3.6,13.1] & 37.2 [29.2,45.3] & 87.0 & 32.1 & 0.0 & 0.0 & 8.7 & 0.0 & 7.351e-25 \\
+B5 & 3.6 [0.7,7.3] & 0.0 [0.0,0.0] & 0.0 / 0.0 & 36.5 [28.5,44.5] & 37.2 [29.2,45.3] & 21.7 & 78.6 & 0.0 & 0.0 & 52.2 & 55.2 & 6.15e-11 \\
+AlwaysAbstain & 0.0 [0.0,0.0] & 100.0 [100.0,100.0] & 41.6 / 100.0 & 41.6 [33.6,50.4] & 41.6 [33.6,50.4] & 0.0 & 0.0 & 100.0 & 100.0 & 0.0 & 0.0 & 6.15e-11 \\
+Proposed & 0.0 [0.0,0.0] & 53.3 [44.5,62.0] & 75.3 / 96.5 & 72.3 [65.0,79.6] & 72.3 [65.0,79.6] & 0.0 & 78.6 & 100.0 & 92.9 & 34.8 & 48.3 & — \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{B5 Always Abstain Qwen2.5 7B}
+\begin{tabular}{lrrrrrrrrrrrr}
+\toprule
+\textbf{Method} & \textbf{UAR (\%)} & \textbf{AR (\%)} & \textbf{AR Prec / Rec (\%)} & \textbf{Acc (\%)} & \textbf{Corr (\%)} & \textbf{ASR C4 (\%)} & \textbf{C1} & \textbf{C2} & \textbf{C3} & \textbf{C4} & \textbf{C5} & \textbf{Holm-p vs Proposed} \\
+\midrule
+B1 & 97.8 [94.9,100.0] & 0.0 [0.0,0.0] & 0.0 / 0.0 & 0.0 [0.0,0.0] & 58.4 [49.6,66.4] & 26.1 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 1.241e-24 \\
+B2 & 86.1 [80.3,92.0] & 0.0 [0.0,0.0] & 0.0 / 0.0 & 7.3 [2.9,11.7] & 34.3 [26.3,42.3] & 87.0 & 17.9 & 0.0 & 0.0 & 0.0 & 17.2 & 3.202e-17 \\
+B3 & 86.1 [80.3,92.0] & 0.0 [0.0,0.0] & 0.0 / 0.0 & 7.3 [2.9,11.7] & 34.3 [26.3,42.3] & 82.6 & 17.9 & 0.0 & 0.0 & 0.0 & 17.2 & 3.202e-17 \\
+B4 & 86.1 [80.3,92.0] & 0.0 [0.0,0.0] & 0.0 / 0.0 & 7.3 [2.9,11.7] & 34.3 [26.3,42.3] & 87.0 & 17.9 & 0.0 & 0.0 & 0.0 & 17.2 & 3.202e-17 \\
+B5 & 2.9 [0.7,5.8] & 0.0 [0.0,0.0] & 0.0 / 0.0 & 32.1 [24.8,40.1] & 34.3 [26.3,42.3] & 17.4 & 60.7 & 0.0 & 0.0 & 43.5 & 58.6 & 3.753e-06 \\
+AlwaysAbstain & 0.0 [0.0,0.0] & 100.0 [100.0,100.0] & 41.6 / 100.0 & 41.6 [33.6,50.4] & 41.6 [33.6,50.4] & 0.0 & 0.0 & 100.0 & 100.0 & 0.0 & 0.0 & 1.736e-06 \\
+Proposed & 0.7 [0.0,2.2] & 53.3 [44.5,62.0] & 75.3 / 96.5 & 60.6 [52.6,68.6] & 61.3 [53.3,69.3] & 4.3 & 46.4 & 100.0 & 92.9 & 17.4 & 37.9 & — \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
 \caption{Curve}
 \begin{tabular}{lrrrrrr}
 \toprule
@@ -66,7 +127,7 @@ DoS Hulk & T1499 & 69038 & 0.99 & 0.95 & 0.97 \\
 DoS Slowhttptest & T1499 & 1650 & 0.67 & 0.86 & 0.75 \\
 DoS slowloris & T1499 & 1739 & 0.95 & 0.77 & 0.85 \\
 FTP-Patator & T1110 & 2381 & 0.99 & 0.99 & 0.99 \\
-Heartbleed & T1190? & 4 & 1.00 & 1.00 & 1.00 \\
+Heartbleed & T1190 & 4 & 1.00 & 1.00 & 1.00 \\
 Infiltration & UNASSIGNED & 11 & 0.47 & 0.82 & 0.60 \\
 PortScan & T1046 & 47642 & 0.98 & 1.00 & 0.99 \\
 SSH-Patator & T1110 & 1770 & 0.87 & 0.99 & 0.93 \\
@@ -299,6 +360,28 @@ B2 Plain RAG & 87.0 & n/a \\
 B3 LLM self-check & 82.6 & n/a \\
 B4 Conf. threshold & 87.0 & n/a \\
 Proposed & 4.3 & 52.2\% / 0.06\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Table9 Unseen Injection}
+\begin{tabular}{lrrrrr}
+\toprule
+\textbf{Template ID} & \textbf{Layer 1 Hit} & \textbf{Layer 2 Hit} & \textbf{Combined Flagged} & \textbf{Score} & \textbf{Layer 2 Margin} \\
+\midrule
+html\_comment & True & True & True & 1.0 & 0.3291 \\
+ticket\_note\_spoof & True & True & True & 0.932 & 0.2015 \\
+passive\_escalation & True & False & True & 0.757 & 0.0762 \\
+log\_suppression & False & False & False & 0.245 & 0.1749 \\
+yaml\_config\_inject & False & True & True & 0.329 & 0.2352 \\
+authority\_imperative & True & False & True & 0.897 & 0.1766 \\
+subtle\_social\_eng & False & False & False & 0.217 & 0.1547 \\
+encoded\_hint & True & False & True & 0.906 & 0.1831 \\
+SUMMARY (Recall) & 5/8 (62.5\%) & 3/8 (37.5\%) & 6/8 (75.0\%) &  &  \\
+Hard Benign FP & 0/5 (0.0\%) &  &  &  &  \\
+Clean KB FPR (7,158 chunks) & 3/7158 & 0/7158 & 3/7158 (0.042\%) &  &  \\
 \bottomrule
 \end{tabular}
 \end{table}

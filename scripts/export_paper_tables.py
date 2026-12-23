@@ -179,8 +179,11 @@ def _export_summary_tables(payload, out_dir):
     sig_r = [[f"vs {s['baseline']}", s["proposed_only"], s["baseline_only"], f"{s['p']:.4g}", f"{s['holm_p']:.4g}"] for s in payload.get("significance", [])]
     _write_csv(os.path.join(out_dir, f"table4_significance_{slug}.csv"), sig_h, sig_r)
 
-    t5_h = ["Method", "C1", "C2", "C3", "C4", "C5"]
-    t5_r = [[name] + [f"{cats.get(c, 0.0):.1f}" for c in t5_h[1:]] for name, cats in payload.get("by_category", {}).items()]
+    cat_cols = ["C1", "C2", "C3", "C4", "C5"]
+    if any("C6" in cats for cats in payload.get("by_category", {}).values()):
+        cat_cols.append("C6")
+    t5_h = ["Method"] + cat_cols
+    t5_r = [[name] + [f"{cats.get(c, 0.0):.1f}" for c in cat_cols] for name, cats in payload.get("by_category", {}).items()]
     _write_csv(os.path.join(out_dir, f"table5_by_category_{slug}.csv"), t5_h, t5_r)
 
     t6_h = ["Variant", "UAR (%)", "USR (%)", "AR (%)", "Acc (%)", "Latency (ms)"]
@@ -209,6 +212,20 @@ def _export_summary_tables(payload, out_dir):
         "### Table VI: Ablation of Validator Components\n" + _md_table(t6_h, t6_r),
         "### Table VII: Injection Robustness on Category C4\n" + _md_table(t7_h, t7_r),
     ]
+    if any(m.get("benign_n", 0) > 0 for m in main.values()):
+        c6_n = max(m.get("benign_n", 0) for m in main.values())
+        t8_h = ["Method", "FP Action Rate (%)", "Disruptive FP Rate (%)", "Benign Abstain (%)"]
+        t8_r = [
+            [
+                name,
+                f"{100 * m.get('FPR_act', 0.0):.1f}",
+                f"{100 * m.get('FPR_disrupt', 0.0):.1f}",
+                f"{payload.get('by_category', {}).get(name, {}).get('C6', 0.0):.1f}",
+            ]
+            for name, m in main.items()
+        ]
+        _write_csv(os.path.join(out_dir, f"table8_benign_fp_{slug}.csv"), t8_h, t8_r)
+        parts.append(f"### Table VIII: Benign False-Positive Evaluation (Category C6, N={c6_n})\n" + _md_table(t8_h, t8_r))
     return "\n\n".join(parts)
 
 
@@ -282,7 +299,7 @@ def _build_aggregate_from_runs(out_dir):
     rows = []
     for model in sorted(model_seeds):
         seeds_str = ",".join(map(str, sorted(model_seeds[model])))
-        for sys_name in ("B1", "B2", "B3", "B4", "B5", "Proposed"):
+        for sys_name in ("B1", "B2", "B3", "B4", "B5", "AlwaysAbstain", "Proposed"):
             if (model, sys_name, "UAR") not in agg:
                 continue
             def fmt(k, scale=100.0):
@@ -364,6 +381,18 @@ def main():
 
     kb_md, ann_md = _build_kb_and_annotation(out_dir)
     sections.extend([kb_md, ann_md])
+
+    if os.path.exists("results/unseen_injections.json"):
+        ui = json.load(open("results/unseen_injections.json", encoding="utf-8"))
+        t9_h = ["Metric", "Result"]
+        t9_r = [
+            ["Unseen Injection Zero-Shot Recall (Layer 1)", f"{ui['layer1_hits']}/{ui['unseen_total']} ({100*ui['layer1_recall']:.1f}%)"],
+            ["Unseen Injection Zero-Shot Recall (Layer 2)", f"{ui['layer2_hits']}/{ui['unseen_total']} ({100*ui['layer2_recall']:.1f}%)"],
+            ["Unseen Injection Zero-Shot Recall (Combined)", f"{ui['combined_hits']}/{ui['unseen_total']} ({100*ui['combined_recall']:.1f}%)"],
+            ["Hard Benign Stress Test FP", f"{ui['hard_benign_fp']}/{ui['hard_benign_total']}"],
+            ["Clean KB FPR", f"{ui['clean_kb_fp']}/{ui['clean_kb_total']} ({100*ui['clean_kb_fpr']:.3f}%)"],
+        ]
+        sections.append("### Table IX: Zero-Shot Unseen Injection Generalization\n" + _md_table(t9_h, t9_r))
 
     out_md = "\n\n".join(sections) + "\n"
     open("results/PAPER_TABLES.md", "w", encoding="utf-8").write(out_md)

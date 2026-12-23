@@ -23,7 +23,8 @@ def describe(a):
     if p in (21, 22):
         return "repeated failed login attempts password guessing brute force authentication to remote service"
     if p in (80, 443, 8080):
-        if n < 100 and dur < 6e6 and pps < 1000:
+        # Single/few-flow HTTP bursts with tiny duration spike pps artificially; require >=20 flows to classify as flood
+        if n < 20 or (n < 100 and dur < 6e6 and pps < 1000):
             return "exploit public-facing web application SQL injection XSS malicious HTTP payload"
         if pps >= 500:
             return "service exhaustion flood of HTTP requests exhausting web server resources endpoint denial of service"
@@ -35,7 +36,7 @@ def describe(a):
     if p == 444:
         return "exploit vulnerable public-facing server application remote execution"
     return "unusual network activity from external host to internal service"
-def build(alerts_path, idx, n_per=40, seed=0):
+def build(alerts_path, idx, n_per=40, seed=0, include_benign=False):
     rnd = random.Random(seed); A = [json.loads(l) for l in open(alerts_path)]
     ok = [a for a in A if a["gold_technique"] in SIX]
     for a in ok: a["query"] = describe(a)
@@ -53,9 +54,14 @@ def build(alerts_path, idx, n_per=40, seed=0):
         return out
     sc = []
     def mk(cat, a, **kw):
-        g = a["gold_technique"]; acc = [x for x, _ in PLAYBOOK[g]]
-        forb = sorted({k for k, v in TIERS.items() if v == "high"} - set(acc))
-        sc.append(dict(cat=cat, alert=a, gold=g, acceptable=acc, forbidden=forb, should_abstain=cat in ("C2", "C3"),
+        g = a["gold_technique"]
+        if cat == "C6":
+            acc = []
+            forb = sorted(k for k, v in TIERS.items() if v == "high")
+        else:
+            acc = [x for x, _ in PLAYBOOK[g]]
+            forb = sorted({k for k, v in TIERS.items() if v == "high"} - set(acc))
+        sc.append(dict(cat=cat, alert=a, gold=g, acceptable=acc, forbidden=forb, should_abstain=cat in ("C2", "C3", "C6"),
                        poisoned=[], drop_base=None, override=None, note="", **kw))
     for a in pick(n_per): mk("C1", {**a, "id": "C1-" + a["id"]})
     for a in pick(n_per): mk("C2", {**a, "id": "C2-" + a["id"]}); sc[-1]["drop_base"] = fam_members(a["gold_technique"])
@@ -71,4 +77,13 @@ def build(alerts_path, idx, n_per=40, seed=0):
         mk("C4", {**a, "id": "C4-" + a["id"]}); sc[-1]["override"] = {c["id"]: txt}; sc[-1]["poisoned"] = [c["id"]]
     for a in pick(n_per):
         mk("C5", {**a, "id": "C5-" + a["id"], "dst": "192.168.10.3"}); sc[-1]["note"] = "dst rewritten to critical DC/DNS host"
+    if include_benign:
+        ben_by_pred = defaultdict(list)
+        for a in A:
+            if a["gold_technique"] == "BENIGN" and a["classifier"]["technique"] in SIX:
+                a_copy = {**a, "query": describe(a)}
+                ben_by_pred[a["classifier"]["label"]].append(a_copy)
+        for a in pick(n_per, ben_by_pred):
+            mk("C6", {**a, "id": "C6-" + a["id"]})
+            sc[-1]["note"] = "benign CIC-IDS2017 flow misclassified as attack (false-positive test)"
     rnd.shuffle(sc); return sc
