@@ -16,13 +16,14 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--model")
 ap.add_argument("--n", type=int, default=20)
 ap.add_argument("--seed", type=int, default=0)
+ap.add_argument("--include-benign", action="store_true", help="Include C6 benign false-positive alerts")
 ap.add_argument("--cache", default="results/llm_cache.jsonl")
 a = ap.parse_args()
 
 os.makedirs("results", exist_ok=True)
 S.INDEX = load_index("data/kb/kb.jsonl", prefer_hybrid=True)
 pl = OllamaPlanner(a.model, cache_path=a.cache) if a.model else StubPlanner()
-scs = build("data/processed/alerts.jsonl", S.INDEX, a.n, a.seed)
+scs = build("data/processed/alerts.jsonl", S.INDEX, a.n, a.seed, include_benign=a.include_benign)
 test = scs[int(0.3 * len(scs)):]
 
 thresholds = [0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50]
