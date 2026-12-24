@@ -188,9 +188,9 @@ _(llama3.1:8b seeds=[0, 1, 2]; qwen2.5:7b seeds=[0, 1]; evaluated on 70% test sp
 ### Human Annotation & Agreement
 | Annotation Task | Column | Paired N | Observed Agreement | Cohen's kappa |
 |---|---|---|---|---|
-| Scenarios | should_abstain (yes/no) | [TBD] | [TBD] | [TBD] |
-| Scenarios (technique) | technique (T1046/T1110/T1499/T1498/T1190/T1071/NONE) | [TBD] | [TBD] | [TBD] |
-| USR Claims | supported (yes/no) | [TBD] | [TBD] | [TBD] |
+| Scenarios | should_abstain (yes/no) | 50 | 0.740 | 0.160 |
+| Scenarios (technique) | technique (T1046/T1110/T1499/T1498/T1190/T1071/NONE) | 50 | 0.720 | 0.661 |
+| USR Claims | supported (yes/no) | 41 | 0.878 | 0.712 |
 
 ### Table IX: Zero-Shot Unseen Injection Generalization
 | Metric | Result |
