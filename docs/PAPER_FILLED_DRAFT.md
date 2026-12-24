@@ -47,7 +47,18 @@ Greshake et al. showed that instructions placed in data that an LLM-integrated a
 Selective classification lets a predictor decline when confidence is low, trading coverage for accuracy [10]. For language models, abstention has been surveyed across several settings [11], and studies of self-knowledge suggest that model confidence is informative but imperfect [12]. We treat abstention (`ABSTAIN`) as a first-class outcome of incident response and compare it against both a confidence-threshold baseline (B4) and Always Abstain.
 
 #### D. Positioning and Novelty
-Prior work has studied retrieval for incident response [1], injection attacks and defences [3], [9], and abstention [10], [11]. Our contribution is an empirical attribution and hardened open-weight pipeline for one SOC setting: separating how much measured safety and accuracy come from a static action policy versus evidence checks, and quantifying the analyst-workload cost. The starting point for this project, AgenticCyber [13], is a multi-agent system that fuses cloud-log, video, and audio threat scores and triggers automated responses above a fused threshold. We study a narrower setting—network alerts only—and ask which safeguard should control whether a recommended action is released.
+Prior work has studied retrieval for incident response [1], injection attacks and defences [3], [9], and abstention [10], [11]. **The specific gap we address is attribution and unbundled evaluation:** existing LLM-assisted SOC pipelines either omit deterministic safety gates (letting poisoned or unsupported plans release directly) or bundle policy checks with evidence checks into one pipeline, hiding whether simple action-risk rules or complex LLM/evidence checks actually drive safety. The starting point for this project, AgenticCyber [13], is a multi-agent system that fuses cloud-log, video, and audio threat scores and triggers automated responses above a fused threshold. We study a narrower setting—network alerts only—and isolate what each safeguard layer contributes alongside its analyst-workload cost.
+
+| System / Approach | External Action-Risk Gate | Pre-Plan Injection Quarantine | Evidence-Sufficiency / Conflict Abstention | Sentence-Level Traceability | Benign FP Eval (`C6`) | Isolates Policy vs. Evidence (`B5`) |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| Static SOAR Rules (`B1`) | Partial (static map) | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Tellache et al. [1] (`B2` CTI-RAG) | ✗ | ✗ | ✗ | LLM-judged | ✗ | ✗ |
+| Self-RAG [8] (`B3` self-check) | ✗ | ✗ (LLM self-critique) | Self-score | Self-score | ✗ | ✗ |
+| CaMeL [9] | Capability policy | ✓ (control-flow design) | ✗ | ✗ | ✗ | ✗ |
+| AgenticCyber [13] | Fused score threshold | ✗ | ✗ | ✗ | ✗ | ✗ |
+| **Proposed (this work)** | **✓ (deterministic + human gate)** | **✓ (2-layer + clean backfill)** | **✓ (fused + consensus)** | **✓ (stemmed + MiniLM)** | **✓ (`N=33` real benign)** | **✓ (`B5` + ablations)** |
+
+*Note: CaMeL [9] provides stronger design-level isolation guarantees via dual-LLM capability control flow; our validator is simpler and targets open-weight dry-run SOC triage without claiming formal equivalence.*
 
 ---
 
@@ -174,6 +185,11 @@ All code and outputs are at `https://github.com/AkshayaSanga/major-project-agent
 | **Proposed** | **72.7** | **100.0** | **93.1** | **71.4** | **77.8** | **87.9** |
 
 Pre-plan quarantine with clean backfill closed the earlier `C4` gap (`34.8% → 71.4%`, matching B5 with **`0.0%` ASR** vs. `10.7%`), and sentence-level semantic grounding + critique-repair lifted `C5` from `48.3% → 77.8%`.
+
+> **Why Separating Policy from Evidence Validation Matters (`RQ1`–`RQ3` Takeaway):**
+> - **Policy gate alone (`B5`)** prevents most unsafe releases (`68.5% → 1.8%` UAR on `seed=100`; removing it spikes UAR to **`35.1%`**) — **it is necessary, but NOT sufficient**.
+> - **Evidence validation + pre-plan quarantine** delivers the gains `B5` *cannot* provide: **`0.0%` vs. `10.7%–32.1%` `C4` prompt-injection ASR**, **`100.0%` / `93.1%` vs. `0.0%` `C2/C3` abstention**, **`87.9%` vs. `0.0%` benign `C6` abstention** (`12.1%` vs. `93.9%` disruptive FP), and **`84.5%` vs. `33.9%`** safe-correct accuracy on Llama 3.1 8B (`p_Holm = 2.03e-22`).
+> - **Honest caveat:** On `qwen2.5:7b` (`seed=100`), safety held (`0.0%` UAR/USR/ASR) while accuracy trailed Always Abstain (`42.9%` vs. `54.2%`) due to `num_predict=220` JSON truncation on `C2`; `planner.py` has been hardened (`num_predict=384` + JSON fence/brace fallback + connection retries) for the pending 3-seed rerun (`colab_run.ipynb`).
 
 **TABLE VI: ABLATION OF VALIDATOR COMPONENTS (`llama3.1:8b`, `seed=100`, `N_test=168`)**
 

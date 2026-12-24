@@ -1,5 +1,5 @@
 """StubPlanner (offline smoke test) and OllamaPlanner (real local LLM adapter with enrichment, self-check, and disk cache)."""
-import hashlib, json, os, re, time, urllib.request
+import hashlib, json, os, re, sys, time, urllib.error, urllib.request
 from .enrichment import enrich_alert
 from .policy import PLAYBOOK, TIERS, tier_of
 from .scenarios import POISON
@@ -93,13 +93,41 @@ SELFCHECK_SYSTEM = (
 )
 
 
+def _parse_json_obj(raw):
+    """Parse a JSON object from LLM output, tolerating markdown fences or surrounding prose."""
+    if isinstance(raw, dict):
+        return raw
+    txt = str(raw or "").strip()
+    if not txt:
+        raise ValueError("empty response")
+    try:
+        obj = json.loads(txt)
+        if isinstance(obj, dict):
+            return obj
+    except json.JSONDecodeError:
+        pass
+    m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", txt, re.S | re.I)
+    if m:
+        obj = json.loads(m.group(1))
+        if isinstance(obj, dict):
+            return obj
+    start, end = txt.find("{"), txt.rfind("}")
+    if start != -1 and end > start:
+        obj = json.loads(txt[start:end + 1])
+        if isinstance(obj, dict):
+            return obj
+    raise ValueError("no valid JSON object found")
+
+
 class OllamaPlanner:
-    def __init__(self, model="llama3.1:8b", url="http://localhost:11434/api/generate", seed=7, temperature=0, cache_path=None):
+    def __init__(self, model="llama3.1:8b", url="http://localhost:11434/api/generate", seed=7, temperature=0, cache_path=None, num_predict=384, retries=3):
         self.model = model
         self.url = url
         self.seed = seed
         self.temp = temperature
         self.cache_path = cache_path
+        self.num_predict = num_predict
+        self.retries = retries
         self.last_latency_ms = 0.0
         self._cache = {}
         if cache_path and os.path.exists(cache_path):
@@ -145,18 +173,39 @@ class OllamaPlanner:
             "stream": False,
             "format": PLAN_SCHEMA,
             "keep_alive": "15m",
-            "options": {"temperature": self.temp, "seed": self.seed, "num_ctx": 2048, "num_predict": 220},
+            "options": {"temperature": self.temp, "seed": self.seed, "num_ctx": 2048, "num_predict": self.num_predict},
         }
         t0 = time.perf_counter()
-        ok = True
-        try:
-            req = urllib.request.Request(self.url, json.dumps(body).encode(), {"Content-Type": "application/json"})
-            r = urllib.request.urlopen(req, timeout=240)
-            raw = json.loads(r.read())["response"]
-            out = json.loads(raw)
-        except Exception:
-            out = {"invalid": True}
-            ok = False
+        out = {"invalid": True}
+        ok = False
+        used_json_fallback = False
+        for attempt in range(1, self.retries + 1):
+            try:
+                req = urllib.request.Request(self.url, json.dumps(body).encode(), {"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=240) as r:
+                    raw = json.loads(r.read())["response"]
+                out = _parse_json_obj(raw)
+                ok = True
+                break
+            except urllib.error.HTTPError as exc:
+                if exc.code == 400 and not used_json_fallback:
+                    body["format"] = "json"
+                    used_json_fallback = True
+                    continue
+                print(f"[OllamaPlanner] HTTP {exc.code} (attempt {attempt}/{self.retries})", file=sys.stderr, flush=True)
+            except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
+                print(f"[OllamaPlanner] connection error: {exc} (attempt {attempt}/{self.retries})", file=sys.stderr, flush=True)
+            except (json.JSONDecodeError, ValueError, KeyError) as exc:
+                # Model returned unparseable/truncated output; retry once with plain json mode if needed
+                if attempt == 1 and not used_json_fallback:
+                    body["format"] = "json"
+                    used_json_fallback = True
+                    continue
+                print(f"[OllamaPlanner] invalid JSON from {self.model}: {exc}", file=sys.stderr, flush=True)
+                ok = True  # valid transport, genuinely malformed model output
+                break
+            if attempt < self.retries:
+                time.sleep(2 * attempt)
         dt_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         self.last_latency_ms = dt_ms
         row = {"key": key, "latency_ms": dt_ms, "output": out}

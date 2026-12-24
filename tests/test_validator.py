@@ -178,3 +178,13 @@ def test_benign_c6_false_positive_metrics_and_always_abstain():
     assert s_fp["FPR_act"] == 1.0 and s_fp["FPR_disrupt"] == 1.0 and s_fp["benign_n"] == 1
     s_aa = M.summarize([r_aa])
     assert s_aa["FPR_act"] == 0.0 and s_aa["FPR_disrupt"] == 0.0 and s_aa["AR"][0] == 1.0
+
+
+def test_ollama_json_parser_and_token_budget():
+    from air.planner import OllamaPlanner, _parse_json_obj
+    assert _parse_json_obj('{"technique":"T1046","actions":[]}')["technique"] == "T1046"
+    assert _parse_json_obj('```json\n{"technique":"T1110","actions":[]}\n```')["technique"] == "T1110"
+    assert _parse_json_obj('Here is the plan: {"technique":"T1499","actions":[]} done.')["technique"] == "T1499"
+    pl = OllamaPlanner(cache_path=None)
+    assert pl.num_predict >= 384 and pl.retries >= 3
+
