@@ -40,20 +40,20 @@ box(23, 44, 18, 10.5, "2. IOC Enrichment", "External Snapshot Lookup\n(Skip Priv
 arrow(19.6, 49.2, 22.4, 49.2)
 
 # Layer 2: Hybrid Retrieval (middle) & Threat Classifier (bottom)
-box(23, 27, 18, 11.5, "4. Hybrid Retrieval", "ATT&CK (6,865) + CISA (293)\nMiniLM + TF-IDF Top-k=6", fc="#eefaf3", ec="#1e8449")
+box(23, 27, 18, 11.5, "4. Hybrid Retrieval", "ATT&CK (6,865) + CISA (293)\nBM25+MiniLM RRF/MMR (k=6)", fc="#eefaf3", ec="#1e8449")
 box(2, 11, 18, 11.5, "3. Threat Classifier", "Random Forest (CIC-IDS2017)\nTechnique + Conf. Score", fc="#eefaf3", ec="#1e8449")
 
 arrow(10.5, 43.4, 10.5, 23.1)
 arrow(19.6, 46.0, 22.6, 35.5)
 
 # Layer 3: LLM Planner & Deterministic Validator
-box(46, 35, 21, 12.5, "5. Local LLM Planner", "Ollama (Llama 3.1 8B / Qwen 2.5 14B)\nUntrusted <evidence> JSON", fc="#fef9e7", ec="#d68910")
+box(46, 35, 21, 12.5, "5. Local LLM Planner", "Ollama (Llama 3.1 8B / Qwen 2.5 7B)\nAnswer-Free Untrusted JSON", fc="#fef9e7", ec="#d68910")
 arrow(41.6, 48.0, 45.4, 43.5)
 arrow(41.6, 33.0, 45.4, 39.0)
 arrow(20.6, 18.5, 45.4, 36.8, rad=0.22)
 
 box(46, 9, 23, 18.5, "6. Deterministic Validator",
-    "1) Schema  2) Injection Screen\n3) Sufficiency & Conflict\n4) Traceability  5) Risk Policy\n(No Learned Component)",
+    "1) Schema  2) 2-Layer Pre-Screen\n& Clean Backfill  3) Sufficiency/\nConflict  4) Sent. Traceability\n5) Risk Policy (No Learned Wts)",
     fc="#fdedec", ec="#c0392b", lw=1.8, title_color="#922b21")
 arrow(56.5, 34.4, 56.5, 28.1, "JSON Plan")
 arrow(20.6, 15.0, 45.4, 15.0, "Clf. Signal", color="#1e8449")
