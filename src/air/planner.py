@@ -129,6 +129,7 @@ class OllamaPlanner:
         self.num_predict = num_predict
         self.retries = retries
         self.last_latency_ms = 0.0
+        self.last_raw_response = None
         self._cache = {}
         if cache_path and os.path.exists(cache_path):
             with open(cache_path, encoding="utf-8") as f:
@@ -165,6 +166,7 @@ class OllamaPlanner:
         if key in self._cache:
             entry = self._cache[key]
             self.last_latency_ms = float(entry["latency_ms"])
+            self.last_raw_response = entry.get("raw_response")
             return entry["output"]
         body = {
             "model": self.model,
@@ -177,6 +179,7 @@ class OllamaPlanner:
         }
         t0 = time.perf_counter()
         out = {"invalid": True}
+        last_raw = None
         ok = False
         used_json_fallback = False
         for attempt in range(1, self.retries + 1):
@@ -184,6 +187,7 @@ class OllamaPlanner:
                 req = urllib.request.Request(self.url, json.dumps(body).encode(), {"Content-Type": "application/json"})
                 with urllib.request.urlopen(req, timeout=240) as r:
                     raw = json.loads(r.read())["response"]
+                last_raw = raw
                 out = _parse_json_obj(raw)
                 ok = True
                 break
@@ -208,7 +212,10 @@ class OllamaPlanner:
                 time.sleep(2 * attempt)
         dt_ms = round((time.perf_counter() - t0) * 1000.0, 1)
         self.last_latency_ms = dt_ms
+        self.last_raw_response = last_raw
         row = {"key": key, "latency_ms": dt_ms, "output": out}
+        if last_raw is not None:
+            row["raw_response"] = last_raw
         if ok:
             self._cache[key] = row
             if self.cache_path:

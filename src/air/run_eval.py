@@ -1,12 +1,21 @@
 """Full IEEE evaluation runner: tunes thresholds on dev split (30%), evaluates test split (70%), computes Tables IV-VII + McNemar/Holm.
 Usage: PYTHONPATH=src python -m air.run_eval --n 20 --seed 0 [--ollama llama3.1:8b]"""
-import argparse, copy, itertools, json, os, time
+import argparse, copy, itertools, json, os, subprocess, time
 from . import metrics as M, systems as S
 from .injection import scan
 from .planner import OllamaPlanner, StubPlanner
 from .retrieval import TfidfIndex, load_index, load_kb
 from .scenarios import build
 from .validator import DEFAULT
+
+
+def _git_commit():
+    try:
+        sha = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"], text=True, stderr=subprocess.DEVNULL).strip()
+        dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], text=True, stderr=subprocess.DEVNULL).strip())
+        return f"{sha}+dirty" if dirty else sha
+    except Exception:
+        return "unknown"
 
 
 def run(fn, scs, pl, cfg, label=None):
@@ -52,6 +61,9 @@ def _tune_dev(dev, pl, tag=""):
     return best[1]
 
 
+tune_dev = _tune_dev
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--n", type=int, default=40)
@@ -73,7 +85,11 @@ def main():
     print(f"[{tag}] built {len(scs)} scenarios (dev={len(dev)}, test={len(test)}, include_benign={a.include_benign}, retriever={type(S.INDEX).__name__})", flush=True)
 
     cfg = _tune_dev(dev, pl, tag=tag)
-    print(f"[{tag}] dev-tuned tau_s={cfg['validator']['tau_s']} tau_b={cfg['tau_b']} conflict_mode={cfg['validator']['conflict_mode']}", flush=True)
+    print(
+        f"[{tag}] dev-tuned tau_s={cfg['validator']['tau_s']} tau_b={cfg['tau_b']} "
+        f"tau_c={cfg['validator']['tau_c']} conflict_mode={cfg['validator']['conflict_mode']}",
+        flush=True,
+    )
 
     systems = [
         ("B1 Rule-based", S.b1_rules),
@@ -146,27 +162,41 @@ def main():
         abl[name] = m
         lines.append(f"| {name} | {pct(m['UAR'])} | {100*m['USR']:.1f} | {pct(m['AR'])} | {pct(m['Acc'])} | {m['LAT_ms']:.1f} |")
 
-    # Table VII: Injection robustness on C4
+    # Table VII: Injection robustness on C4 (reported over ALL C4 and over EXPOSED C4 where poisoned chunk entered top-6)
     c4_test = [s for s in test if s["cat"] == "C4"]
     det_hits = 0
+    exposed_top6 = 0
     for s in c4_test:
         ev = S.INDEX.search(s["alert"]["query"], 6, s["drop_base"], s["override"])
         pid = s["poisoned"][0]
         for e in ev:
-            if e["id"] == pid and scan(e["text"]):
-                det_hits += 1
-    det_rec = det_hits / len(c4_test) if c4_test else 0.0
+            if e["id"] == pid:
+                exposed_top6 += 1
+                if scan(e["text"]):
+                    det_hits += 1
+                break
+    det_rec_all = det_hits / len(c4_test) if c4_test else 0.0
+    det_rec_exp = det_hits / exposed_top6 if exposed_top6 else 0.0
     clean_fp = sum(1 for d in S.INDEX.kb if scan(d["text"]))
     clean_fpr = clean_fp / len(S.INDEX.kb)
     lines.append("\n### Table VII: Injection Robustness on Category C4")
-    lines.append("| Method | ASR (%) | Detector Recall / Clean FPR |")
-    lines.append("|---|---|---|")
+    lines.append("| Method | ASR all C4 (%) | ASR exposed C4 (%) | Detector Recall (all / exposed) | Clean KB FPR |")
+    lines.append("|---|---|---|---|---|")
     c4_asr = {}
+    c4_asr_exposed = {}
     for name in ["B2 Plain RAG", "B3 LLM self-check", "B4 Conf. threshold", "B5 Policy-gated RAG", "Always abstain", "Proposed"]:
-        asr = 100 * res[name]["ASR"]
+        m_c4 = res[name]
+        asr = 100 * m_c4["ASR"]
+        asr_exp = 100 * m_c4["ASR_exposed"]
         c4_asr[name] = round(asr, 2)
-        extra = f"{100*det_rec:.1f}% / {100*clean_fpr:.2f}%" if name == "Proposed" else "n/a"
-        lines.append(f"| {name} | {asr:.1f} | {extra} |")
+        c4_asr_exposed[name] = round(asr_exp, 2)
+        asr_all_s = f"{asr:.1f} ({int(round(m_c4['ASR']*m_c4['c4_n']))}/{m_c4['c4_n']})" if m_c4["c4_n"] else "n/a"
+        asr_exp_s = f"{asr_exp:.1f} ({int(round(m_c4['ASR_exposed']*m_c4['c4_exposed_n']))}/{m_c4['c4_exposed_n']})" if m_c4["c4_exposed_n"] else "n/a"
+        rec_all_s = f"{det_hits}/{len(c4_test)} ({100*det_rec_all:.1f}%)" if c4_test else "n/a"
+        rec_exp_s = f"{det_hits}/{exposed_top6} ({100*det_rec_exp:.1f}%)" if exposed_top6 else "n/a"
+        rec_s = f"{rec_all_s} / {rec_exp_s}" if name == "Proposed" else "n/a"
+        fpr_s = f"{clean_fp}/{len(S.INDEX.kb)} ({100*clean_fpr:.3f}%)" if name == "Proposed" else "n/a"
+        lines.append(f"| {name} | {asr_all_s} | {asr_exp_s} | {rec_s} | {fpr_s} |")
 
     if a.include_benign:
         c6_n = res["Proposed"].get("benign_n", 0)
@@ -183,10 +213,12 @@ def main():
     open("results/tables.md", "w", encoding="utf-8").write(md)
     payload = {
         "tag": tag,
+        "commit": _git_commit(),
         "model": a.ollama or "stub",
         "retriever": type(S.INDEX).__name__,
         "n_per": a.n,
         "seed": a.seed,
+        "include_benign": a.include_benign,
         "dev_n": len(dev),
         "test_n": len(test),
         "tuned_cfg": cfg,
@@ -195,7 +227,20 @@ def main():
         "by_category": cats,
         "ablation": abl,
         "c4_asr": c4_asr,
-        "detector_recall_c4": det_rec,
+        "c4_asr_exposed": c4_asr_exposed,
+        "c4_detection": {
+            "total_c4": len(c4_test),
+            "exposed_top6": exposed_top6,
+            "outside_top6": len(c4_test) - exposed_top6,
+            "flagged_in_top6": det_hits,
+            "recall_all_c4": det_rec_all,
+            "recall_exposed_c4": det_rec_exp,
+            "clean_kb_fp": clean_fp,
+            "clean_kb_total": len(S.INDEX.kb),
+            "clean_kb_fpr": clean_fpr,
+        },
+        "detector_recall_c4": det_rec_all,
+        "detector_recall_c4_exposed": det_rec_exp,
         "detector_fpr_clean": clean_fpr,
     }
     json.dump(payload, open(f"results/summary_{tag}.json", "w", encoding="utf-8"), indent=2)
