@@ -1,6 +1,7 @@
 """Full IEEE evaluation runner: tunes thresholds on dev split (30%), evaluates test split (70%), computes Tables IV-VII + McNemar/Holm.
 Usage: PYTHONPATH=src python -m air.run_eval --n 20 --seed 0 [--ollama llama3.1:8b]"""
 import argparse, copy, itertools, json, os, subprocess, time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from . import metrics as M, systems as S
 from .injection import scan
 from .planner import OllamaPlanner, StubPlanner
@@ -18,46 +19,80 @@ def _git_commit():
         return "unknown"
 
 
-def run(fn, scs, pl, cfg, label=None):
-    """Run one system over scenarios, optionally printing progress and ETA."""
-    if not label:
-        return [M.per_scenario(fn(s, pl, cfg), s) for s in scs]
-    t0 = time.perf_counter()
-    rows = []
+def run(fn, scs, pl, cfg, label=None, workers=1):
+    """Run one system over scenarios (optionally with threads for parallel Ollama batching), preserving order."""
     n = len(scs)
-    for idx, s in enumerate(scs, 1):
-        rows.append(M.per_scenario(fn(s, pl, cfg), s))
-        if idx == 1 or idx % 5 == 0 or idx == n:
-            elapsed = time.perf_counter() - t0
-            eta = (elapsed / idx) * (n - idx)
-            print(f"  {label}: {idx}/{n} ({elapsed:.0f}s elapsed, ETA {eta:.0f}s)", flush=True)
-    return rows
+    if workers <= 1 or n <= 1:
+        if not label:
+            return [M.per_scenario(fn(s, pl, cfg), s) for s in scs]
+        t0 = time.perf_counter()
+        rows = []
+        for idx, s in enumerate(scs, 1):
+            rows.append(M.per_scenario(fn(s, pl, cfg), s))
+            if idx == 1 or idx % 5 == 0 or idx == n:
+                elapsed = time.perf_counter() - t0
+                eta = (elapsed / idx) * (n - idx)
+                print(f"  {label}: {idx}/{n} ({elapsed:.0f}s elapsed, ETA {eta:.0f}s)", flush=True)
+        return rows
+    t0 = time.perf_counter()
+    results = [None] * n
+    done = 0
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        fut_to_i = {ex.submit(fn, s, pl, cfg): i for i, s in enumerate(scs)}
+        for fut in as_completed(fut_to_i):
+            i = fut_to_i[fut]
+            results[i] = M.per_scenario(fut.result(), scs[i])
+            done += 1
+            if label and (done == 1 or done % 10 == 0 or done == n):
+                elapsed = time.perf_counter() - t0
+                eta = (elapsed / done) * (n - done)
+                print(f"  {label}: {done}/{n} ({elapsed:.0f}s elapsed, ETA {eta:.0f}s)", flush=True)
+    return results
 
 
 def pct(t):
     return f"{100*t[0]:.1f} [{100*t[1]:.1f},{100*t[2]:.1f}]"
 
 
-def _tune_dev(dev, pl, tag=""):
-    """Tune thresholds on dev split using fast retrieval/validator or cached planner outputs."""
-    grid = list(itertools.product([0.05, 0.10, 0.15, 0.20, 0.25, 0.30], [0.05, 0.10, 0.15, 0.20, 0.25, 0.30], ["absent", "majority"]))
-    total = len(grid)
+def _tune_dev(dev, pl, tag="", workers=1):
+    """Tune thresholds on dev split only. Deduplicates Proposed (12 pairs) and B4 (6 tau_b) for exact 0-diff speedup."""
+    tau_s_vals = [0.05, 0.10, 0.15, 0.20, 0.25, 0.30]
+    tau_b_vals = [0.05, 0.10, 0.15, 0.20, 0.25, 0.30]
+    modes = ["absent", "majority"]
+    prop_pairs = list(itertools.product(tau_s_vals, modes))
+    grid = list(itertools.product(tau_s_vals, tau_b_vals, modes))
     prefix = f"[{tag}] " if tag else ""
-    print(f"{prefix}tuning thresholds on dev ({len(dev)} scenarios, {total} grid configs)...", flush=True)
+    print(
+        f"{prefix}tuning thresholds on dev ({len(dev)} scenarios, {len(grid)} grid configs via "
+        f"{len(prop_pairs)} Proposed + {len(tau_b_vals)} B4 unique passes, workers={workers})...",
+        flush=True,
+    )
     t0 = time.perf_counter()
-    best = (-1.0, None)
-    for i, (ts, tb, mode) in enumerate(grid, 1):
+    if workers > 1 and S.INDEX is not None and hasattr(S.INDEX, "encode"):
+        S.INDEX.encode("warmup")
+    prop_acc = {}
+    for i, (ts, mode) in enumerate(prop_pairs, 1):
         v = copy.deepcopy(DEFAULT)
         v["tau_s"] = ts
         v["conflict_mode"] = mode
-        cfg = dict(validator=v, tau_b=tb)
-        p_lbl = f"{prefix}dev warmup Proposed (1/{total})" if i == 1 else None
-        b_lbl = f"{prefix}dev warmup B4 (1/{total})" if i == 1 else None
-        sc = M.summarize(run(S.proposed, dev, pl, cfg, label=p_lbl))["Acc"][0] + M.summarize(run(S.b4_conf, dev, pl, cfg, label=b_lbl))["Acc"][0]
+        cfg_p = dict(validator=v, tau_b=tau_b_vals[0])
+        lbl = f"{prefix}dev Proposed ({i}/{len(prop_pairs)}: ts={ts},{mode})" if (i == 1 or i == len(prop_pairs)) else None
+        prop_acc[(ts, mode)] = M.summarize(run(S.proposed, dev, pl, cfg_p, label=lbl, workers=workers))["Acc"][0]
+        if i == 1 or i % 4 == 0 or i == len(prop_pairs):
+            print(f"  {prefix}dev Proposed pass {i}/{len(prop_pairs)} ({time.perf_counter() - t0:.0f}s elapsed)", flush=True)
+    b4_acc = {}
+    for i, tb in enumerate(tau_b_vals, 1):
+        cfg_b = dict(validator=copy.deepcopy(DEFAULT), tau_b=tb)
+        lbl = f"{prefix}dev B4 ({i}/{len(tau_b_vals)}: tb={tb})" if i == 1 else None
+        b4_acc[tb] = M.summarize(run(S.b4_conf, dev, pl, cfg_b, label=lbl, workers=workers))["Acc"][0]
+    best = (-1.0, None)
+    for ts, tb, mode in grid:
+        sc = prop_acc[(ts, mode)] + b4_acc[tb]
         if sc > best[0]:
-            best = (sc, cfg)
-        if i == 1 or i % 12 == 0 or i == total:
-            print(f"  {prefix}dev grid {i}/{total} ({time.perf_counter() - t0:.0f}s elapsed)", flush=True)
+            v = copy.deepcopy(DEFAULT)
+            v["tau_s"] = ts
+            v["conflict_mode"] = mode
+            best = (sc, dict(validator=v, tau_b=tb))
     return best[1]
 
 

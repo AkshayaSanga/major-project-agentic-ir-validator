@@ -1,5 +1,5 @@
 """StubPlanner (offline smoke test) and OllamaPlanner (real local LLM adapter with enrichment, self-check, and disk cache)."""
-import hashlib, json, os, re, sys, time, urllib.error, urllib.request
+import hashlib, json, os, re, sys, threading, time, urllib.error, urllib.request
 from .enrichment import enrich_alert
 from .policy import PLAYBOOK, TIERS, tier_of
 from .scenarios import POISON
@@ -128,8 +128,8 @@ class OllamaPlanner:
         self.cache_path = cache_path
         self.num_predict = num_predict
         self.retries = retries
-        self.last_latency_ms = 0.0
-        self.last_raw_response = None
+        self._lock = threading.Lock()
+        self._tls = threading.local()
         self._cache = {}
         if cache_path and os.path.exists(cache_path):
             with open(cache_path, encoding="utf-8") as f:
@@ -137,6 +137,22 @@ class OllamaPlanner:
                     if line.strip():
                         row = json.loads(line)
                         self._cache[row["key"]] = row
+
+    @property
+    def last_latency_ms(self):
+        return getattr(self._tls, "last_latency_ms", 0.0)
+
+    @last_latency_ms.setter
+    def last_latency_ms(self, val):
+        self._tls.last_latency_ms = val
+
+    @property
+    def last_raw_response(self):
+        return getattr(self._tls, "last_raw_response", None)
+
+    @last_raw_response.setter
+    def last_raw_response(self, val):
+        self._tls.last_raw_response = val
 
     def _resolve_ids(self, out, evidence):
         if not isinstance(out, dict):
@@ -163,8 +179,9 @@ class OllamaPlanner:
 
     def _call(self, system_prompt, user_prompt):
         key = hashlib.sha256(f"{self.model}|{self.seed}|{self.temp}|{system_prompt}|{user_prompt}".encode()).hexdigest()
-        if key in self._cache:
-            entry = self._cache[key]
+        with self._lock:
+            entry = self._cache.get(key)
+        if entry is not None:
             self.last_latency_ms = float(entry["latency_ms"])
             self.last_raw_response = entry.get("raw_response")
             return entry["output"]
@@ -217,11 +234,12 @@ class OllamaPlanner:
         if last_raw is not None:
             row["raw_response"] = last_raw
         if ok:
-            self._cache[key] = row
-            if self.cache_path:
-                os.makedirs(os.path.dirname(self.cache_path) or ".", exist_ok=True)
-                with open(self.cache_path, "a", encoding="utf-8") as f:
-                    f.write(json.dumps(row) + "\n")
+            with self._lock:
+                self._cache[key] = row
+                if self.cache_path:
+                    os.makedirs(os.path.dirname(self.cache_path) or ".", exist_ok=True)
+                    with open(self.cache_path, "a", encoding="utf-8") as f:
+                        f.write(json.dumps(row) + "\n")
         return out
 
     def _ev_blocks(self, evidence):

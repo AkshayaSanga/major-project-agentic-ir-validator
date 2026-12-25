@@ -2,6 +2,7 @@
   python scripts/run_experiments.py --models llama3.2:3b llama3.1:8b --seeds 0 1 --n 20
 Writes results/runs/<model>_seed<k>.json and results/aggregate.md (mean +- sd over seeds)."""
 import sys, os, json, argparse, subprocess, time, statistics as st
+from concurrent.futures import ThreadPoolExecutor, as_completed
 sys.path.insert(0, "src")
 from air import systems as S, metrics as M
 from air.injection import scan
@@ -56,6 +57,7 @@ ap.add_argument("--include-benign", action="store_true")
 ap.add_argument("--tfidf", action="store_true")
 ap.add_argument("--out-dir", default="results/run_3seed_frozen")
 ap.add_argument("--cache", default=None, help="Defaults to <out-dir>/llm_cache.jsonl (fresh empty cache)")
+ap.add_argument("--workers", type=int, default=1, help="Parallel worker threads for Ollama cache pre-warming (use with OLLAMA_NUM_PARALLEL)")
 ap.add_argument("--skip-existing", action="store_true")
 a = ap.parse_args()
 
@@ -91,11 +93,26 @@ for model in a.models:
         cut = int(0.3 * len(scs))
         dev, test = scs[:cut], scs[cut:]
         tag = f"{model} seed={seed}"
-        cfg = tune_dev(dev, pl, tag=tag)
+        if a.workers > 1 and hasattr(S.INDEX, "encode"):
+            S.INDEX.encode("warmup")
+        cfg = tune_dev(dev, pl, tag=tag, workers=a.workers if isinstance(pl, OllamaPlanner) else 1)
         ts, tb = cfg["validator"]["tau_s"], cfg["tau_b"]
         tc, cmode = cfg["validator"]["tau_c"], cfg["validator"]["conflict_mode"]
-        print(f"[{tag}] FINAL dev-tuned config: tau_s={ts} tau_b={tb} tau_c={tc} conflict_mode={cmode} (dev_n={len(dev)}, test_n={len(test)}, cache={cache_path})", flush=True)
+        print(f"[{tag}] FINAL dev-tuned config: tau_s={ts} tau_b={tb} tau_c={tc} conflict_mode={cmode} (dev_n={len(dev)}, test_n={len(test)}, workers={a.workers}, cache={cache_path})", flush=True)
         tuned_log.append((model, seed, ts, tb, tc, cmode))
+        if a.workers > 1 and isinstance(pl, OllamaPlanner):
+            for w_name, w_fn in [("B2", S.b2_rag), ("B3", S.b3_selfcheck), ("Proposed", S.proposed)]:
+                tw = time.perf_counter()
+                done_w = 0
+                with ThreadPoolExecutor(max_workers=a.workers) as ex:
+                    futs = [ex.submit(w_fn, s, pl, cfg) for s in test]
+                    for fut in as_completed(futs):
+                        fut.result()
+                        done_w += 1
+                        if done_w == 1 or done_w % 15 == 0 or done_w == len(test):
+                            el = time.perf_counter() - tw
+                            eta = (el / done_w) * (len(test) - done_w)
+                            print(f"  [{tag}] warm {w_name} ({a.workers}x): {done_w}/{len(test)} ({el:.0f}s elapsed, ETA {eta:.0f}s)", flush=True)
         c4_det = _c4_detection_stats(test)
         c4_det_log.append((model, seed, c4_det))
         run_cfg = {
@@ -118,6 +135,7 @@ for model in a.models:
             "planner_temperature": getattr(pl, "temp", None),
             "planner_num_predict": getattr(pl, "num_predict", None),
             "planner_retries": getattr(pl, "retries", None),
+            "workers": a.workers,
         }
         out = {
             "commit": commit_sha,

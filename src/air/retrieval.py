@@ -1,5 +1,5 @@
 """Hybrid BM25 + dense cosine retriever with Reciprocal Rank Fusion (RRF) and source-balanced reranking."""
-import json, os, re
+import json, os, re, threading
 import numpy as np
 from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 
@@ -145,6 +145,7 @@ class HybridIndex(TfidfIndex):
         self.rrf_k = rrf_k
         self._st = None
         self._qcache = {}
+        self._enc_lock = threading.Lock()
         data = np.load(emb_path, allow_pickle=False)
         if len(data["ids"]) != len(kb) or not np.array_equal(data["ids"], np.array([d["id"] for d in kb])):
             raise ValueError("KB embeddings out of sync with kb.jsonl; run scripts/build_embeddings.py")
@@ -160,10 +161,15 @@ class HybridIndex(TfidfIndex):
         return self._st
 
     def encode(self, text):
-        if text not in self._qcache:
-            v = self._encoder().encode([text], normalize_embeddings=True, show_progress_bar=False)[0]
-            self._qcache[text] = v.astype(np.float32)
-        return self._qcache[text]
+        v = self._qcache.get(text)
+        if v is not None:
+            return v
+        with self._enc_lock:
+            v = self._qcache.get(text)
+            if v is None:
+                v = self._encoder().encode([text], normalize_embeddings=True, show_progress_bar=False)[0].astype(np.float32)
+                self._qcache[text] = v
+            return v
 
     def search(self, query, k=6, drop_base=None, override=None, exclude_ids=None):
         s_lex = super()._scores(query, drop_base=drop_base, override=override, exclude_ids=exclude_ids)
