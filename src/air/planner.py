@@ -306,3 +306,98 @@ class OllamaPlanner:
             return self._resolve_ids(checked, evidence)
         return rec
 
+
+class OpenAICompatPlanner(OllamaPlanner):
+    """OpenAI-compatible /v1/chat/completions planner (for vLLM, DeepInfra, OpenRouter, etc.).
+    Reuses exact same prompts, schema, cache format, thread safety, and retry/fallback behavior as OllamaPlanner."""
+
+    def __init__(
+        self,
+        model="Qwen/Qwen2.5-7B-Instruct",
+        base_url="http://127.0.0.1:8000/v1",
+        api_key_env=None,
+        seed=7,
+        temperature=0,
+        cache_path=None,
+        num_predict=384,
+        retries=3,
+    ):
+        url = base_url.rstrip("/") + "/chat/completions"
+        super().__init__(model=model, url=url, seed=seed, temperature=temperature, cache_path=cache_path, num_predict=num_predict, retries=retries)
+        self.base_url = base_url.rstrip("/")
+        self.api_key = os.environ.get(api_key_env, "") if api_key_env else ""
+
+    def _call(self, system_prompt, user_prompt):
+        key = hashlib.sha256(f"oai|{self.base_url}|{self.model}|{self.seed}|{self.temp}|{system_prompt}|{user_prompt}".encode()).hexdigest()
+        with self._lock:
+            entry = self._cache.get(key)
+        if entry is not None:
+            self.last_latency_ms = float(entry["latency_ms"])
+            self.last_raw_response = entry.get("raw_response")
+            return entry["output"]
+        body = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            "temperature": self.temp,
+            "seed": self.seed,
+            "max_tokens": self.num_predict,
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "ir_plan", "schema": PLAN_SCHEMA},
+            },
+        }
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        t0 = time.perf_counter()
+        out = {"invalid": True}
+        last_raw = None
+        ok = False
+        used_json_fallback = False
+        for attempt in range(1, self.retries + 1):
+            try:
+                req = urllib.request.Request(self.url, json.dumps(body).encode(), headers)
+                with urllib.request.urlopen(req, timeout=240) as r:
+                    resp = json.loads(r.read())
+                raw = resp["choices"][0]["message"]["content"]
+                last_raw = raw
+                out = _parse_json_obj(raw)
+                ok = True
+                break
+            except urllib.error.HTTPError as exc:
+                if exc.code == 400 and not used_json_fallback:
+                    body["response_format"] = {"type": "json_object"}
+                    used_json_fallback = True
+                    continue
+                print(f"[OpenAICompatPlanner] HTTP {exc.code} (attempt {attempt}/{self.retries})", file=sys.stderr, flush=True)
+            except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as exc:
+                print(f"[OpenAICompatPlanner] connection error: {exc} (attempt {attempt}/{self.retries})", file=sys.stderr, flush=True)
+            except (json.JSONDecodeError, ValueError, KeyError, IndexError, TypeError) as exc:
+                if attempt == 1 and not used_json_fallback:
+                    body["response_format"] = {"type": "json_object"}
+                    used_json_fallback = True
+                    continue
+                print(f"[OpenAICompatPlanner] invalid JSON from {self.model}: {exc}", file=sys.stderr, flush=True)
+                ok = True
+                break
+            if attempt < self.retries:
+                time.sleep(2 * attempt)
+        dt_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+        self.last_latency_ms = dt_ms
+        self.last_raw_response = last_raw
+        row = {"key": key, "latency_ms": dt_ms, "output": out}
+        if last_raw is not None:
+            row["raw_response"] = last_raw
+        if ok:
+            with self._lock:
+                self._cache[key] = row
+                if self.cache_path:
+                    os.makedirs(os.path.dirname(self.cache_path) or ".", exist_ok=True)
+                    with open(self.cache_path, "a", encoding="utf-8") as f:
+                        f.write(json.dumps(row) + "\n")
+        return out
+
+

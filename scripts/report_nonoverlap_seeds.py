@@ -67,7 +67,7 @@ def main():
     ]
 
     for model in a.models:
-        slug = model.replace(":", "_")
+        slug = model.replace(":", "_").replace("/", "__")
         ref_path = os.path.join(a.runs_dir, f"{slug}_seed{a.ref_seed}.json")
         if not os.path.exists(ref_path):
             md.append(f"## {model}\n\n_Skipped: missing `{ref_path}`._\n")

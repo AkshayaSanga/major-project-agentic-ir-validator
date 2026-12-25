@@ -9,7 +9,11 @@ from air.injection import scan
 from air.retrieval import TfidfIndex, load_index, load_kb
 from air.run_eval import tune_dev
 from air.scenarios import build
-from air.planner import StubPlanner, OllamaPlanner
+from air.planner import StubPlanner, OllamaPlanner, OpenAICompatPlanner
+
+
+def _model_slug(model):
+    return model.replace(":", "_").replace("/", "__")
 
 
 def _git_commit():
@@ -57,7 +61,9 @@ ap.add_argument("--include-benign", action="store_true")
 ap.add_argument("--tfidf", action="store_true")
 ap.add_argument("--out-dir", default="results/run_3seed_frozen")
 ap.add_argument("--cache", default=None, help="Defaults to <out-dir>/llm_cache.jsonl (fresh empty cache)")
-ap.add_argument("--workers", type=int, default=1, help="Parallel worker threads for Ollama cache pre-warming (use with OLLAMA_NUM_PARALLEL)")
+ap.add_argument("--workers", type=int, default=1, help="Parallel worker threads for cache pre-warming (e.g. 4 for Ollama, 16 for vLLM)")
+ap.add_argument("--api-base", default=None, help="Optional OpenAI-compatible base URL (e.g. http://127.0.0.1:8000/v1 for vLLM)")
+ap.add_argument("--api-key-env", default=None, help="Optional env var name holding Bearer API key for --api-base")
 ap.add_argument("--skip-existing", action="store_true")
 a = ap.parse_args()
 
@@ -71,9 +77,15 @@ agg = {}
 c4_det_log = []
 tuned_log = []
 for model in a.models:
-    pl = StubPlanner() if model == "stub" else OllamaPlanner(model, cache_path=cache_path)
+    if model == "stub":
+        pl = StubPlanner()
+    elif a.api_base:
+        pl = OpenAICompatPlanner(model, base_url=a.api_base, api_key_env=a.api_key_env, cache_path=cache_path)
+    else:
+        pl = OllamaPlanner(model, cache_path=cache_path)
+    slug = _model_slug(model)
     for seed in a.seeds:
-        run_path = os.path.join(runs_dir, f"{model.replace(':', '_')}_seed{seed}.json")
+        run_path = os.path.join(runs_dir, f"{slug}_seed{seed}.json")
         if a.skip_existing and os.path.exists(run_path):
             out = json.load(open(run_path, encoding="utf-8"))
             for name, _ in SYS:
@@ -131,6 +143,8 @@ for model in a.models:
             "tau_c": tc,
             "conflict_mode": cmode,
             "validator": cfg["validator"],
+            "planner_backend": ("stub" if model == "stub" else ("openai_compat" if a.api_base else "ollama")),
+            "api_base": a.api_base,
             "planner_seed": getattr(pl, "seed", None),
             "planner_temperature": getattr(pl, "temp", None),
             "planner_num_predict": getattr(pl, "num_predict", None),
