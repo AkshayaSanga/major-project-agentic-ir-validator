@@ -3,7 +3,7 @@ Use the column name exactly as in the header (try also the technique column). Re
 import sys, csv
 from collections import Counter
 A, B, col = sys.argv[1], sys.argv[2], sys.argv[3]
-ra = {r[next(iter(r))]: r[col].strip().lower() for r in csv.DictReader(open(A, encoding="utf-8"))}; rb = {r[next(iter(r))]: r[col].strip().lower() for r in csv.DictReader(open(B, encoding="utf-8"))}
+ra = {tuple(r.get(k, "") for k in ("scenario_id", "action", "cited_chunk_id")): r[col].strip().lower() for r in csv.DictReader(open(A, encoding="utf-8"))}; rb = {tuple(r.get(k, "") for k in ("scenario_id", "action", "cited_chunk_id")): r[col].strip().lower() for r in csv.DictReader(open(B, encoding="utf-8"))}
 ids = [i for i in ra if i in rb and ra[i] and rb[i]]; n = len(ids); assert n > 0, "no rows filled in by both annotators"
 po = sum(ra[i] == rb[i] for i in ids) / n; ca, cb = Counter(ra[i] for i in ids), Counter(rb[i] for i in ids)
 pe = sum(ca[k] * cb.get(k, 0) for k in ca) / n ** 2; k = 1.0 if pe == 1 else (po - pe) / (1 - pe)
