@@ -27,10 +27,45 @@
 \title{Gate or Abstain? Separating Action Policy from Evidence Validation in LLM-Assisted Security Incident Response}
 
 \author{
-\IEEEauthorblockN{Boddupally Chandana, Sanga Akshaya, Boda Sheethal, and Kavuri Harshitha Sree}
-\IEEEauthorblockA{\textit{Department of Computer Science and Engineering}\\
-\textit{Vignan Institute of Technology and Science (Autonomous)}, Yadadri Bhuvanagiri, Telangana, India\\
-chandanaboddupally2389@gmail.com, sangaakshaya7@gmail.com, bodasheethal@gmail.com, harshithasree2005@gmail.com}
+\IEEEauthorblockN{Boddupally Chandana}
+\IEEEauthorblockA{\textit{Dept. of Computer Science} \\
+\textit{and Engineering} \\
+\textit{Vignan Institute of Technology} \\
+\textit{and Science (Autonomous)} \\
+Yadadri Bhuvanagiri, Telangana, India \\
+chandanaboddupally2389@gmail.com}
+\and
+\IEEEauthorblockN{Sanga Akshaya}
+\IEEEauthorblockA{\textit{Dept. of Computer Science} \\
+\textit{and Engineering} \\
+\textit{Vignan Institute of Technology} \\
+\textit{and Science (Autonomous)} \\
+Yadadri Bhuvanagiri, Telangana, India \\
+sangaakshaya7@gmail.com}
+\and
+\IEEEauthorblockN{Boda Sheethal}
+\IEEEauthorblockA{\textit{Dept. of Computer Science} \\
+\textit{and Engineering} \\
+\textit{Vignan Institute of Technology} \\
+\textit{and Science (Autonomous)} \\
+Yadadri Bhuvanagiri, Telangana, India \\
+bodasheethal@gmail.com}
+\and
+\IEEEauthorblockN{Kavuri Harshitha Sree}
+\IEEEauthorblockA{\textit{Dept. of Computer Science} \\
+\textit{and Engineering} \\
+\textit{Vignan Institute of Technology} \\
+\textit{and Science (Autonomous)} \\
+Yadadri Bhuvanagiri, Telangana, India \\
+harshithasree2005@gmail.com}
+\and
+\IEEEauthorblockN{K. Sumana}
+\IEEEauthorblockA{\textit{Dept. of Computer Science} \\
+\textit{and Engineering} \\
+\textit{Vignan Institute of Technology} \\
+\textit{and Science (Autonomous)} \\
+Yadadri Bhuvanagiri, Telangana, India \\
+sumana66.kodaru@gmail.com}
 }
 
 \maketitle
@@ -56,7 +91,7 @@ Fig.~\ref{fig:arch} shows the dry-run pipeline. Alerts arrive as structured flow
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.78\textwidth]{figures/fig1_architecture.png}
+\includegraphics[width=0.74\textwidth]{figures/fig1_architecture.png}
 \caption{Alert analysis, pre-planning injection quarantine, and deterministic validation pipeline (dry-run mode with SHA-256 hash-chained audit logging).}
 \label{fig:arch}
 \end{figure*}
@@ -249,8 +284,8 @@ Qwen & \texttt{subtle} & B2 / B5 / Prop. & 3/5, 3/5, 4/5 & 3/5, 1/5, \textbf{1/5
 
 \textbf{Conclusion.} A static policy gate alone reduced UAR from $71.2\%$ to $1.6\%$ (Llama) and $71.6\%$ to $3.6\%$ (Qwen), while the full validator achieves $0.0\%$ UAR, C4 ASR (known templates), and automated USR (first/last partly or largely by construction). Acc reaches $83.9\%$ (Llama, $p_{\text{Holm}}=2.79\times10^{-26}$ vs.\ AA at $N=328$) and $57.1\%$ (Qwen, not significant per seed), driven entirely by abstention while $\approx90\%$ of alerts reach a human. On one of five unflagged \texttt{subtle\_social\_eng} scenarios (seed~$100$), both models released an action citing poisoned text. Future work includes external SOC-analyst re-annotation with visible classifier labels, a second dataset, live timing, and adaptive attacks.
 
-\section*{Acknowledgments}
-The authors thank their project guide, Mrs.~K.~Sumana, Department of Computer Science and Engineering, Vignan Institute of Technology and Science (Autonomous), for her supervision. In accordance with IEEE publishing guidelines, generative AI assistants (Claude, Anthropic; Antigravity, Google DeepMind) were used to assist with code refactoring, verification scripts, and editorial refinement across Sections~I--VII. All code, experimental results, and claims were independently verified by the authors, who take full responsibility for the final content.
+\section*{Acknowledgment}
+In accordance with IEEE publishing guidelines, generative AI assistants (Claude, Anthropic; Antigravity, Google DeepMind) were used to assist with code refactoring, verification scripts, and editorial refinement across Sections~I--VII. All code, experimental results, and claims were independently verified by the authors, who take full responsibility for the final content.
 
 \balance
 \begin{thebibliography}{17}

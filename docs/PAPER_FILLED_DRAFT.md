@@ -2,10 +2,10 @@
 
 > **Draft Status (`main`):** All real-LLM tables come verbatim from measured Colab T4 GPU runs — **no fabricated numbers**. Two-annotator blind agreement results are filled from the saved genuine CSVs in `annotation/` via `scripts/kappa.py` (see Section V.A). Remove this status note before final IEEE PDF export.
 
-**Boddupally Chandana, Sanga Akshaya, Boda Sheethal, and Kavuri Harshitha Sree**  
+**Boddupally Chandana, Sanga Akshaya, Boda Sheethal, Kavuri Harshitha Sree, and K. Sumana**  
 Department of Computer Science and Engineering, Vignan Institute of Technology and Science (Autonomous)  
 Yadadri Bhuvanagiri, Telangana, India  
-`chandanaboddupally2389@gmail.com`, `sangaakshaya7@gmail.com`, `bodasheethal@gmail.com`, `harshithasree2005@gmail.com`
+`chandanaboddupally2389@gmail.com`, `sangaakshaya7@gmail.com`, `bodasheethal@gmail.com`, `harshithasree2005@gmail.com`, `sumana66.kodaru@gmail.com`
 
 ---
 
@@ -316,7 +316,7 @@ No production network was modified; planted instructions ran strictly offline in
 ### VIII. CONCLUSION
 Separating deterministic action-risk gating from evidence validation on CIC-IDS2017 incident scenarios clarifies what each safeguard actually buys. Across three fully archived seeds on the answer-free six-category benchmark (`C1–C6`, `N_test=168/seed`, dev-tuned `tau_s=0.05, tau_b=0.05, tau_c=0.35`), the static policy gate alone (B5) cuts UAR from `71.2 ± 1.9% → 1.6 ± 0.3%` (Llama) and `71.6 ± 2.7% → 3.6 ± 1.8%` (Qwen), while pre-plan two-layer injection quarantine, evidence sufficiency/conflict checks, and critique-guided repair reach **`0.0 ± 0.0%` UAR, C4 ASR on the three known templates (all and exposed), and automated USR**—with `0.0%` UAR partly by construction via human queueing of high-risk and critical-target actions and `0.0%` USR largely by construction because the metric mirrors the traceability check (which itself showed minimal ablation benefit). In a small follow-up on two templates the screen missed (one seed, five unflagged scenarios each), one of five scenarios for one template led the full pipeline to release an action citing poisoned text, on both models; held-back cases were stopped only because they targeted critical assets, not because the attack was recognized. Safe-correct accuracy reaches **`83.9 ± 0.6%`** on Llama (`p_Holm = 2.79 × 10^{-26}` vs. AA on deduplicated `N=328` unique alerts) and **`57.1 ± 2.6%`** on Qwen (only `+4.9` points above AA; `p_Holm = 3.80 × 10^{-3}` at `N=328`, not significant on any single seed), while `~90%` of alerts still reach a human. Future work includes external full-set SOC-analyst re-annotation with visible classifier labels, a second dataset such as UNSW-NB15, live timing studies, and adaptive attacks.
 
-**Acknowledgments.** The authors thank their project guide, **Mrs. K. Sumana**, Department of Computer Science and Engineering, Vignan Institute of Technology and Science (Autonomous), for her guidance and supervision. Per IEEE AI-disclosure policy, AI assistants (Claude, Anthropic; Antigravity, Google DeepMind) were used for code editing, verification scripts, table and figure formatting, and text revision across Sections I–VIII (including the missed-template analysis script, `kappa.py` bug fix, and LaTeX condensation). The authors verified all code, numbers, and claims and take full responsibility for all content.
+**Acknowledgment.** In accordance with IEEE publishing guidelines, generative AI assistants (Claude, Anthropic; Antigravity, Google DeepMind) were used to assist with code refactoring, verification scripts, and editorial refinement across Sections I–VIII. All code, experimental results, and claims were independently verified by the authors, who take full responsibility for the final content.
 
 ---
 
