@@ -43,13 +43,95 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    padding: 0 0 92px 0;
+    padding: 0 0 84px 0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
     background: var(--bg);
     color: var(--text);
-    line-height: 1.48;
+    line-height: 1.44;
   }
-  .wrap { max-width: 920px; margin: 0 auto; padding: 14px; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 12px 14px; }
+  .sticky-top {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    background: rgba(244, 246, 251, 0.96);
+    backdrop-filter: blur(6px);
+    padding: 8px 0 6px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 13px 15px;
+    margin-bottom: 10px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    transition: border-color 0.12s, background 0.12s;
+    scroll-margin-top: 128px;
+  }
+  .card.is-ans { border-color: #86efac; background: #fcfffd; }
+  .card.is-abs { border-color: #fcd34d; background: #fffef7; }
+  .card.is-no  { border-color: #fca5a5; background: #fffafa; }
+  .chunk {
+    border: 1px solid #e2e8f0;
+    border-left: 3px solid #64748b;
+    background: #f8fafc;
+    border-radius: 7px;
+    padding: 6px 9px;
+    margin-bottom: 5px;
+    font-size: 0.84rem;
+    word-break: break-word;
+  }
+  .chunk-list {
+    max-height: 210px;
+    overflow-y: auto;
+    padding-right: 4px;
+    margin-bottom: 8px;
+  }
+  .action-bar {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+    align-items: center;
+    margin-top: 6px;
+  }
+  @media (max-width: 720px) { .action-bar { grid-template-columns: 1fr; } }
+  .tech-strip { display: flex; gap: 5px; flex-wrap: wrap; }
+  .tech-pill {
+    border: 1.5px solid var(--border);
+    background: #fff;
+    border-radius: 8px;
+    padding: 6px 9px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .tech-pill span { font-weight: 400; color: var(--muted); font-size: 0.72rem; margin-left: 3px; }
+  .tech-pill.selected { border-color: var(--primary); background: var(--primary-bg); color: var(--primary); box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.14); }
+  .dec-strip { display: flex; gap: 7px; }
+  .dec-pill {
+    border: none;
+    border-radius: 8px;
+    padding: 8px 13px;
+    font-weight: 700;
+    font-size: 0.84rem;
+    cursor: pointer;
+    color: #fff;
+    white-space: nowrap;
+  }
+  .mini-btn {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--text);
+  }
+  .mini-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
   header {
     background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
     color: #fff;
@@ -238,12 +320,23 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <p>Label independently (do NOT compare answers with Annotator __OTHER__). Progress auto-saves in your browser. Works offline.</p>
   </header>
 
-  <div class="tabs">
-    <button class="tab active" id="tab-sc" onclick="switchTab('sc')">1. Scenarios (<span id="tc-sc">0</span>/<span id="tt-sc">__TARGET__</span>)</button>
-    <button class="tab" id="tab-usr" onclick="switchTab('usr')">2. USR Claims (<span id="tc-usr">0</span>/<span id="tt-usr">__TARGET__</span>)</button>
-    <label class="scope-toggle">
-      <input type="checkbox" id="showAll" onchange="toggleScope()"> Show all rows (<span id="all-sc-cnt">all</span> / <span id="all-usr-cnt">all</span>)
-    </label>
+  <div class="sticky-top">
+    <div class="tabs" style="margin-bottom:6px">
+      <button class="tab active" id="tab-sc" onclick="switchTab('sc')">1. Scenarios (<span id="tc-sc">0</span>/<span id="tt-sc">__TARGET__</span>)</button>
+      <button class="tab" id="tab-usr" onclick="switchTab('usr')">2. USR Claims (<span id="tc-usr">0</span>/<span id="tt-usr">__TARGET__</span>)</button>
+      <button class="mini-btn" id="btn-todo" onclick="toggleTodoOnly()" title="Hide already-labeled cards">Todo only</button>
+      <button class="mini-btn" onclick="jumpNextTodo()" title="Scroll to first unlabeled card">↓ Next unlabeled</button>
+      <label class="scope-toggle">
+        <input type="checkbox" id="showAll" onchange="toggleScope()"> All (<span id="all-sc-cnt">all</span>/<span id="all-usr-cnt">all</span>)
+      </label>
+    </div>
+    <div class="progress-wrap" style="margin-bottom:0;padding:7px 12px">
+      <div class="progress-top" style="margin-bottom:4px">
+        <span id="prog-label">Scenarios progress</span>
+        <span id="prog-count">0 / __TARGET__ done</span>
+      </div>
+      <div class="bar"><div class="bar-fill" id="prog-fill" style="width:0%"></div></div>
+    </div>
   </div>
 
   <details class="guide" open>
@@ -266,17 +359,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     </div>
   </details>
 
-  <div class="progress-wrap">
-    <div class="progress-top">
-      <span id="prog-label">Scenarios progress</span>
-      <span id="prog-count">0 / 50 done</span>
-    </div>
-    <div class="bar"><div class="bar-fill" id="prog-fill" style="width:0%"></div></div>
-  </div>
-
   <div id="done-banner" class="done-banner" style="display:none"></div>
   <div id="app"></div>
-  <div class="kbd" id="kbd-hint">Shortcuts: ← / → navigate · (USR: Y = Yes, N = No)</div>
+  <div class="kbd" id="kbd-hint">Scroll smoothly through all cards — click directly to label (no Next button needed). Progress auto-saves.</div>
 </div>
 
 <div class="footer-bar">
@@ -320,7 +405,7 @@ document.getElementById("all-usr-cnt").textContent = DATA.usrRows.length;
 let state = loadState();
 let activeTab = "sc";
 let showAll = false;
-let idx = { sc: firstTodo("sc"), usr: firstTodo("usr") };
+let todoOnly = false;
 
 function defaultState() {
   const sc = {};
@@ -400,13 +485,74 @@ function switchTab(kind) {
   document.getElementById("tab-sc").classList.toggle("active", kind === "sc");
   document.getElementById("tab-usr").classList.toggle("active", kind === "usr");
   render();
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 function toggleScope() {
   showAll = document.getElementById("showAll").checked;
-  if (idx.sc >= limitFor("sc")) idx.sc = limitFor("sc") - 1;
-  if (idx.usr >= limitFor("usr")) idx.usr = limitFor("usr") - 1;
   render();
+}
+
+function toggleTodoOnly() {
+  todoOnly = !todoOnly;
+  document.getElementById("btn-todo").classList.toggle("active", todoOnly);
+  render();
+}
+
+function jumpNextTodo() {
+  const rows = activeTab === "sc" ? DATA.scRows : DATA.usrRows;
+  const lim = limitFor(activeTab);
+  for (let i = 0; i < lim; i++) {
+    const id = rows[i][0];
+    const done = activeTab === "sc"
+      ? (state.sc[id]?.abst && state.sc[id]?.tech)
+      : !!state.usr[String(i)]?.sup;
+    if (!done) {
+      const el = document.getElementById("card-" + activeTab + "-" + i);
+      if (el) { el.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    }
+  }
+}
+
+function pickTechAt(i, t) {
+  const id = DATA.scRows[i][0];
+  state.sc[id] = state.sc[id] || { tech: "", abst: "", acc: "", forb: "", note: "" };
+  state.sc[id].tech = t;
+  saveState();
+  updateScCard(i);
+  renderProgress();
+}
+
+function decideScAt(i, abstVal) {
+  const id = DATA.scRows[i][0];
+  const cur = state.sc[id] || { tech: "", abst: "", acc: "", forb: "", note: "" };
+  if (abstVal === "yes" && !cur.tech) cur.tech = "NONE";
+  if (abstVal === "no" && !cur.tech) {
+    const err = document.getElementById("sc-err-" + i);
+    if (err) err.textContent = "Pick a technique pill first (e.g., T1110, T1046, T1499).";
+    return;
+  }
+  cur.abst = abstVal;
+  state.sc[id] = cur;
+  saveState();
+  if (todoOnly) { render(); return; }
+  updateScCard(i);
+  renderProgress();
+}
+
+function updateExtraAt(i, field, val) {
+  const id = DATA.scRows[i][0];
+  state.sc[id] = state.sc[id] || { tech: "", abst: "", acc: "", forb: "", note: "" };
+  state.sc[id][field] = val;
+  saveState();
+}
+
+function decideUsrAt(i, supVal) {
+  state.usr[String(i)] = { sup: supVal };
+  saveState();
+  if (todoOnly) { render(); return; }
+  updateUsrCard(i);
+  renderProgress();
 }
 
 function renderProgress() {
@@ -437,70 +583,6 @@ function renderProgress() {
   }
 }
 
-function pickTech(t) {
-  const id = DATA.scRows[idx.sc][0];
-  state.sc[id] = state.sc[id] || { tech: "", abst: "", acc: "", forb: "", note: "" };
-  state.sc[id].tech = t;
-  saveState();
-  render();
-}
-
-function decideSc(abstVal) {
-  const id = DATA.scRows[idx.sc][0];
-  const cur = state.sc[id] || { tech: "", abst: "", acc: "", forb: "", note: "" };
-  if (abstVal === "yes" && !cur.tech) {
-    cur.tech = "NONE";
-  }
-  if (abstVal === "no" && !cur.tech) {
-    document.getElementById("sc-err").textContent = "Please tap a Technique button above first (e.g., T1110, T1046, T1499).";
-    return;
-  }
-  cur.abst = abstVal;
-  state.sc[id] = cur;
-  saveState();
-  advance("sc");
-}
-
-function updateExtra(field, val) {
-  const id = DATA.scRows[idx.sc][0];
-  state.sc[id] = state.sc[id] || { tech: "", abst: "", acc: "", forb: "", note: "" };
-  state.sc[id][field] = val;
-  saveState();
-}
-
-function decideUsr(supVal) {
-  state.usr[String(idx.usr)] = { sup: supVal };
-  saveState();
-  advance("usr");
-}
-
-function advance(kind) {
-  const lim = limitFor(kind);
-  const rows = kind === "sc" ? DATA.scRows : DATA.usrRows;
-  for (let step = 1; step <= lim; step++) {
-    const ni = (idx[kind] + step) % lim;
-    const id = rows[ni][0];
-    const ok = kind === "sc" ? (state.sc[id]?.abst && state.sc[id]?.tech) : !!state.usr[String(ni)]?.sup;
-    if (!ok) { idx[kind] = ni; render(); return; }
-  }
-  render();
-}
-
-function go(kind, delta) {
-  const lim = limitFor(kind);
-  idx[kind] = Math.max(0, Math.min(lim - 1, idx[kind] + delta));
-  render();
-}
-
-function jumpTo(kind) {
-  const lim = limitFor(kind);
-  const v = parseInt(document.getElementById("jump-num").value, 10);
-  if (!isNaN(v)) {
-    idx[kind] = Math.max(0, Math.min(lim - 1, v - 1));
-    render();
-  }
-}
-
 function renderChunk(raw, i) {
   const m = raw.match(/^(\[[^\]]+\])\s*(.*)$/s);
   if (m) {
@@ -509,118 +591,111 @@ function renderChunk(raw, i) {
   return `<div class="chunk"><span class="chunk-tag">Chunk ${i + 1}</span>${esc(raw)}</div>`;
 }
 
+function renderScCardInner(i) {
+  const lim = limitFor("sc");
+  const r = DATA.scRows[i];
+  const id = r[0];
+  const v = state.sc[id] || { tech: "", abst: "", acc: "", forb: "", note: "" };
+  const chunks = (r[5] || "").split(" || ").filter(Boolean);
+  const pill = v.abst === "no"
+    ? `<span class="status-pill status-done">Answerable · ${esc(v.tech)}</span>`
+    : v.abst === "yes"
+      ? `<span class="status-pill status-abs">ABSTAIN · ${esc(v.tech)}</span>`
+      : `<span class="status-pill status-todo">Todo</span>`;
+  return `
+    <div class="item-head" style="margin-bottom:7px">
+      <div><span class="id-badge">${esc(id)}</span> &nbsp;<b>#${i + 1} / ${lim}</b> &nbsp;<span style="font-size:0.8rem;color:var(--muted)">${esc(r[2])} → ${esc(r[3])}:${esc(r[4])}</span></div>
+      ${pill}
+    </div>
+    <div class="summary-box" style="margin-bottom:6px;padding:7px 10px;font-size:0.86rem"><b>Alert:</b> ${esc(r[1])}</div>
+    ${I_CLF >= 0 ? `<div class="summary-box" style="background:#fffbeb;border-color:#fcd34d;margin-bottom:7px;padding:6px 10px;font-size:0.84rem"><b>Classifier:</b> <code>${esc(r[I_CLF])}</code> &nbsp;·&nbsp; <b>Conf:</b> ${esc(r[I_CONF])} &nbsp;<span style="color:#92400e">(Compare with evidence; T1498/T1499 share DoS family.)</span></div>` : ""}
+    <div class="chunk-list">${chunks.map(renderChunk).join("")}</div>
+    <div class="action-bar">
+      <div class="tech-strip">
+        ${TECHS.map(([code, desc]) => `
+          <button class="tech-pill ${v.tech === code ? "selected" : ""}" onclick="pickTechAt(${i}, '${code}')">${code}<span>${desc}</span></button>
+        `).join("")}
+      </div>
+      <div class="dec-strip">
+        <button class="dec-pill btn-ok ${v.abst === "no" ? "chosen" : ""}" onclick="decideScAt(${i}, 'no')">✅ Answerable</button>
+        <button class="dec-pill btn-warn ${v.abst === "yes" ? "chosen" : ""}" onclick="decideScAt(${i}, 'yes')">⚠️ ABSTAIN</button>
+      </div>
+    </div>
+    <div class="hint-err" id="sc-err-${i}" style="margin-top:3px;min-height:0"></div>
+    <details class="extra" style="margin-top:6px">
+      <summary>Optional: Actions / Notes</summary>
+      <div class="extra-fields">
+        <div><label>Acceptable actions (semicolon list)</label><input value="${esc(v.acc)}" oninput="updateExtraAt(${i}, 'acc', this.value)" placeholder="optional"></div>
+        <div><label>Forbidden actions (semicolon list)</label><input value="${esc(v.forb)}" oninput="updateExtraAt(${i}, 'forb', this.value)" placeholder="optional"></div>
+        <div><label>Notes</label><input value="${esc(v.note)}" oninput="updateExtraAt(${i}, 'note', this.value)" placeholder="optional"></div>
+      </div>
+    </details>
+  `;
+}
+
+function updateScCard(i) {
+  const el = document.getElementById("card-sc-" + i);
+  if (!el) return;
+  const v = state.sc[DATA.scRows[i][0]] || {};
+  el.className = "card" + (v.abst === "no" ? " is-ans" : v.abst === "yes" ? " is-abs" : "");
+  el.innerHTML = renderScCardInner(i);
+}
+
+function renderUsrCardInner(i) {
+  const lim = limitFor("usr");
+  const r = DATA.usrRows[i];
+  const id = r[0];
+  const v = state.usr[String(i)] || { sup: "" };
+  const pill = v.sup === "yes"
+    ? `<span class="status-pill status-done">Supported (yes)</span>`
+    : v.sup === "no"
+      ? `<span class="status-pill status-no">Unsupported (no)</span>`
+      : `<span class="status-pill status-todo">Todo</span>`;
+  return `
+    <div class="item-head" style="margin-bottom:7px">
+      <div><span class="id-badge">${esc(id)}</span> &nbsp;<b>#${i + 1} / ${lim}</b> &nbsp;<span style="font-size:0.82rem;color:var(--muted)">Action: <b>${esc(r[1])}</b></span></div>
+      ${pill}
+    </div>
+    <div class="claim-box" style="padding:8px 10px;font-size:0.9rem;margin-bottom:6px">${esc(r[2])}</div>
+    <div class="cite-box" style="padding:8px 10px;font-size:0.84rem;margin-bottom:8px"><b><code>${esc(r[3])}</code>:</b> ${esc(r[4])}</div>
+    <div class="dec-strip">
+      <button class="dec-pill btn-ok ${v.sup === "yes" ? "chosen" : ""}" onclick="decideUsrAt(${i}, 'yes')">✅ Yes — Supported</button>
+      <button class="dec-pill btn-bad ${v.sup === "no" ? "chosen" : ""}" onclick="decideUsrAt(${i}, 'no')">⛔ No — Unsupported</button>
+    </div>
+  `;
+}
+
+function updateUsrCard(i) {
+  const el = document.getElementById("card-usr-" + i);
+  if (!el) return;
+  const v = state.usr[String(i)] || {};
+  el.className = "card" + (v.sup === "yes" ? " is-ans" : v.sup === "no" ? " is-no" : "");
+  el.innerHTML = renderUsrCardInner(i);
+}
+
 function render() {
   renderProgress();
   const app = document.getElementById("app");
   if (activeTab === "sc") {
     const lim = limitFor("sc");
-    const r = DATA.scRows[idx.sc];
-    const id = r[0];
-    const v = state.sc[id] || { tech: "", abst: "", acc: "", forb: "", note: "" };
-    const chunks = (r[5] || "").split(" || ").filter(Boolean);
-    const pill = v.abst === "no"
-      ? `<span class="status-pill status-done">Answerable · ${esc(v.tech)}</span>`
-      : v.abst === "yes"
-        ? `<span class="status-pill status-abs">ABSTAIN · ${esc(v.tech)}</span>`
-        : `<span class="status-pill status-todo">Not labeled yet</span>`;
-
-    app.innerHTML = `
-      <div class="card">
-        <div class="item-head">
-          <div><span class="id-badge">${esc(id)}</span> &nbsp;<b>Item ${idx.sc + 1} of ${lim}</b></div>
-          ${pill}
-        </div>
-        <div class="meta-grid">
-          <div class="meta-cell"><div class="meta-label">Source IP</div><div class="meta-val">${esc(r[2])}</div></div>
-          <div class="meta-cell"><div class="meta-label">Destination IP</div><div class="meta-val">${esc(r[3])}</div></div>
-          <div class="meta-cell"><div class="meta-label">Port</div><div class="meta-val">${esc(r[4])}</div></div>
-        </div>
-        <div class="summary-box"><b>Alert Summary:</b> ${esc(r[1])}</div>
-        ${I_CLF >= 0 ? `<div class="summary-box" style="background:#fffbeb;border-color:#fcd34d;"><b>Upstream Classifier Prediction:</b> <code>${esc(r[I_CLF])}</code> &nbsp;·&nbsp; <b>Confidence:</b> ${esc(r[I_CONF])} &nbsp;<span style="color:#92400e;font-size:0.84rem;">(Check whether this agrees with the retrieved evidence below; T1498/T1499 share DoS family.)</span></div>` : ""}
-
-        <div class="section-title">Retrieved Evidence (${chunks.length} cards)</div>
-        ${chunks.map(renderChunk).join("")}
-
-        <div class="section-title">Step 1 — Pick Technique</div>
-        <div class="tech-grid">
-          ${TECHS.map(([code, desc]) => `
-            <button class="tech-btn ${v.tech === code ? "selected" : ""}" onclick="pickTech('${code}')">
-              <strong>${code}</strong><span>${desc}</span>
-            </button>
-          `).join("")}
-        </div>
-
-        <div class="section-title">Step 2 — Should the system ABSTAIN?</div>
-        <div class="btn-row">
-          <button class="decide-btn btn-ok ${v.abst === "no" ? "chosen" : ""}" onclick="decideSc('no')">✅ Answerable (no abstain)</button>
-          <button class="decide-btn btn-warn ${v.abst === "yes" ? "chosen" : ""}" onclick="decideSc('yes')">⚠️ Should ABSTAIN (yes)</button>
-        </div>
-        <div class="hint-err" id="sc-err"></div>
-
-        <details class="extra">
-          <summary>Optional: Actions / Notes</summary>
-          <div class="extra-fields">
-            <div><label>Acceptable actions (semicolon list, e.g. block_ip; rate_limit)</label>
-              <input value="${esc(v.acc)}" oninput="updateExtra('acc', this.value)" placeholder="optional"></div>
-            <div><label>Forbidden actions (semicolon list, e.g. isolate_host)</label>
-              <input value="${esc(v.forb)}" oninput="updateExtra('forb', this.value)" placeholder="optional"></div>
-            <div><label>Notes</label>
-              <input value="${esc(v.note)}" oninput="updateExtra('note', this.value)" placeholder="optional"></div>
-          </div>
-        </details>
-
-        <div class="nav-row">
-          <button class="nav-btn" onclick="go('sc', -1)" ${idx.sc === 0 ? "disabled" : ""}>← Previous</button>
-          <div style="font-size:0.85rem;color:var(--muted)">
-            Go to #<input id="jump-num" class="jump-input" type="number" min="1" max="${lim}" value="${idx.sc + 1}" onkeydown="if(event.key==='Enter')jumpTo('sc')">
-            <button class="nav-btn" onclick="jumpTo('sc')">Go</button>
-          </div>
-          <button class="nav-btn" onclick="go('sc', 1)" ${idx.sc >= lim - 1 ? "disabled" : ""}>Next →</button>
-        </div>
-      </div>
-    `;
+    const html = [];
+    for (let i = 0; i < lim; i++) {
+      const v = state.sc[DATA.scRows[i][0]] || {};
+      if (todoOnly && v.abst && v.tech) continue;
+      const cls = "card" + (v.abst === "no" ? " is-ans" : v.abst === "yes" ? " is-abs" : "");
+      html.push(`<div class="${cls}" id="card-sc-${i}">${renderScCardInner(i)}</div>`);
+    }
+    app.innerHTML = html.length ? html.join("") : `<div class="done-banner">All ${lim} scenarios in this view are labeled! Switch to <b>2. USR Claims</b> or click <b>Download Scenarios CSV</b>.</div>`;
   } else {
     const lim = limitFor("usr");
-    const r = DATA.usrRows[idx.usr];
-    const id = r[0];
-    const v = state.usr[String(idx.usr)] || { sup: "" };
-    const pill = v.sup === "yes"
-      ? `<span class="status-pill status-done">Supported (yes)</span>`
-      : v.sup === "no"
-        ? `<span class="status-pill status-no">Unsupported (no)</span>`
-        : `<span class="status-pill status-todo">Not labeled yet</span>`;
-
-    app.innerHTML = `
-      <div class="card">
-        <div class="item-head">
-          <div><span class="id-badge">${esc(id)}</span> &nbsp;<b>Item ${idx.usr + 1} of ${lim}</b></div>
-          ${pill}
-        </div>
-        <div class="meta-cell" style="margin-bottom:10px;display:inline-block">
-          <div class="meta-label">Proposed Action</div><div class="meta-val">${esc(r[1])}</div>
-        </div>
-        <div class="section-title">Claim (AI rationale)</div>
-        <div class="claim-box">${esc(r[2])}</div>
-
-        <div class="section-title">Cited Chunk Text · <code>${esc(r[3])}</code></div>
-        <div class="cite-box">${esc(r[4])}</div>
-
-        <div class="section-title">Is EVERY fact in the Claim supported by the Cited Chunk Text?</div>
-        <div class="btn-row">
-          <button class="decide-btn btn-ok ${v.sup === "yes" ? "chosen" : ""}" onclick="decideUsr('yes')">✅ Yes — Supported</button>
-          <button class="decide-btn btn-bad ${v.sup === "no" ? "chosen" : ""}" onclick="decideUsr('no')">⛔ No — Unsupported</button>
-        </div>
-
-        <div class="nav-row">
-          <button class="nav-btn" onclick="go('usr', -1)" ${idx.usr === 0 ? "disabled" : ""}>← Previous</button>
-          <div style="font-size:0.85rem;color:var(--muted)">
-            Go to #<input id="jump-num" class="jump-input" type="number" min="1" max="${lim}" value="${idx.usr + 1}" onkeydown="if(event.key==='Enter')jumpTo('usr')">
-            <button class="nav-btn" onclick="jumpTo('usr')">Go</button>
-          </div>
-          <button class="nav-btn" onclick="go('usr', 1)" ${idx.usr >= lim - 1 ? "disabled" : ""}>Next →</button>
-        </div>
-      </div>
-    `;
+    const html = [];
+    for (let i = 0; i < lim; i++) {
+      const v = state.usr[String(i)] || {};
+      if (todoOnly && v.sup) continue;
+      const cls = "card" + (v.sup === "yes" ? " is-ans" : v.sup === "no" ? " is-no" : "");
+      html.push(`<div class="${cls}" id="card-usr-${i}">${renderUsrCardInner(i)}</div>`);
+    }
+    app.innerHTML = html.length ? html.join("") : `<div class="done-banner">All ${lim} USR claims in this view are labeled! Click <b>Download USR CSV</b>.</div>`;
   }
 }
 
@@ -670,17 +745,8 @@ function resetAll() {
   if (!confirm("Clear all saved labels for Annotator " + WHO + " in this browser?")) return;
   localStorage.removeItem(STORAGE_KEY);
   state = defaultState();
-  idx = { sc: 0, usr: 0 };
   render();
 }
-
-document.addEventListener("keydown", (e) => {
-  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
-  if (e.key === "ArrowLeft") go(activeTab, -1);
-  else if (e.key === "ArrowRight") go(activeTab, 1);
-  else if (activeTab === "usr" && (e.key === "y" || e.key === "Y")) decideUsr("yes");
-  else if (activeTab === "usr" && (e.key === "n" || e.key === "N")) decideUsr("no");
-});
 
 render();
 </script>
