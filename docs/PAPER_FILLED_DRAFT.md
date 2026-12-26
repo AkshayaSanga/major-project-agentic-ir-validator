@@ -2,10 +2,10 @@
 
 > **Draft Status (`main`):** All real-LLM tables come verbatim from measured Colab T4 GPU runs — **no fabricated numbers**. Two-annotator blind agreement results are filled from the saved genuine CSVs in `annotation/` via `scripts/kappa.py` (see Section V.A). Remove this status note before final IEEE PDF export.
 
-**Boddupally Chandana, Sanga Akshaya, Boda Sheethal, Kavuri Harshitha Sree, and K. Sumana**  
+**K. Sumana, Boddupally Chandana, Sanga Akshaya, Boda Sheethal, and Kavuri Harshitha Sree**  
 Department of Computer Science and Engineering, Vignan Institute of Technology and Science (Autonomous)  
 Yadadri Bhuvanagiri, Telangana, India  
-`chandanaboddupally2389@gmail.com`, `sangaakshaya7@gmail.com`, `bodasheethal@gmail.com`, `harshithasree2005@gmail.com`, `sumana66.kodaru@gmail.com`
+`sumana66.kodaru@gmail.com`, `chandanaboddupally2389@gmail.com`, `sangaakshaya7@gmail.com`, `bodasheethal@gmail.com`, `harshithasree2005@gmail.com`
 
 ---
 
