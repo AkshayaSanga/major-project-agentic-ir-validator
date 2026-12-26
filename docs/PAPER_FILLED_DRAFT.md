@@ -285,7 +285,7 @@ Separating deterministic action-risk gating from evidence validation on CIC-IDS2
 ---
 
 ### REFERENCES
-- **[1]** A. Tellache, A. Amara Korba, A. Mokhtari, H. Moldovan, and Y. Ghamri-Doudane, "Advancing autonomous incident response: Leveraging LLMs and cyber threat intelligence," arXiv:2508.10677, 2025.
+- **[1]** A. Tellache, A. Amara Korba, A. Mokhtari, H. Moldovan, and Y. Ghamri-Doudane, "Advancing autonomous incident response: Leveraging LLMs and cyber threat intelligence," in *Proc. IEEE GLOBECOM*, 2025, pp. 25–30, doi: 10.1109/GLOBECOM59602.2025.11432623.
 - **[2]** P. Lewis et al., "Retrieval-augmented generation for knowledge-intensive NLP tasks," in *Proc. NeurIPS*, 2020.
 - **[3]** K. Greshake et al., "Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection," in *Proc. ACM Workshop on Artificial Intelligence and Security (AISec)*, 2023.
 - **[4]** W. Zou, R. Geng, B. Wang, and J. Jia, "PoisonedRAG: Knowledge corruption attacks to retrieval-augmented generation of large language models," in *Proc. 34th USENIX Security Symposium*, pp. 3827–3844, Aug. 2025 (arXiv:2402.07867).
@@ -293,11 +293,11 @@ Separating deterministic action-risk gating from evidence validation on CIC-IDS2
 - **[6]** R. Fayyazi and S. J. Yang, "On the uses of large language models to interpret ambiguous cyberattack descriptions," arXiv:2306.14062, 2023.
 - **[7]** OWASP Foundation, "OWASP Top 10 for Large Language Model Applications." [Online]. Available: https://genai.owasp.org/llm-top-10/ (accessed Dec. 16, 2026).
 - **[8]** A. Asai, Z. Wu, Y. Wang, A. Sil, and H. Hajishirzi, "Self-RAG: Learning to retrieve, generate, and critique through self-reflection," in *Proc. ICLR*, 2024.
-- **[9]** E. Debenedetti et al., "Defeating prompt injections by design," arXiv:2503.18813, 2025.
+- **[9]** E. Debenedetti et al., "Defeating prompt injections by design," in *Proc. IEEE SaTML*, 2026, pp. 587–618, doi: 10.1109/SaTML68715.2026.00040.
 - **[10]** Y. Geifman and R. El-Yaniv, "Selective classification for deep neural networks," in *Proc. NeurIPS*, 2017.
 - **[11]** B. Wen, J. Yao, S. Feng, C. Xu, Y. Tsvetkov, B. Howe, and L. L. Wang, "Know your limits: A survey of abstention in large language models," *TACL*, vol. 13, pp. 529–556, 2025.
 - **[12]** S. Kadavath et al., "Language models (mostly) know what they know," arXiv:2207.05221, 2022.
 - **[13]** S. Roy, "AgenticCyber: A GenAI-powered multi-agent system for multimodal threat detection and adaptive response in cybersecurity," arXiv:2512.06396, 2025.
-- **[14]** B. E. Strom, A. Applebaum, D. P. Miller, K. C. Nickels, A. G. Pennington, and C. B. Thomas, "MITRE ATT&CK: Design and philosophy," The MITRE Corporation, Tech. Rep. MP180360R1, Jul. 2018 (updated 2020).
+- **[14]** MITRE, "Enterprise ATT&CK STIX data, version 20.1," Nov. 5, 2026. [Online]. Available: https://github.com/mitre-attack/attack-stix-data/releases/tag/v20.1 (accessed Dec. 24, 2026).
 - **[15]** I. Sharafaldin, A. H. Lashkari, and A. A. Ghorbani, "Toward generating a new intrusion detection dataset and intrusion traffic characterisation," in *Proc. ICISSP*, 2018.
 - **[16]** G. Engelen, V. Rimmer, and W. Joosen, "Troubleshooting an intrusion detection dataset: the CICIDS2017 case study," in *Proc. IEEE Security and Privacy Workshops (SPW)*, pp. 7–12, 2021, doi: 10.1109/SPW53761.2021.00009.

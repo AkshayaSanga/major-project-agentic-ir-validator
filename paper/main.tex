@@ -1,0 +1,388 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{microtype}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{Gate or Abstain? Separating Action Policy from Evidence Validation in LLM-Assisted Security Incident Response}
+
+\author{
+\IEEEauthorblockN{Boddupally Chandana, Sanga Akshaya, Boda Sheethal, and Kavuri Harshitha Sree}
+\IEEEauthorblockA{\textit{Department of Computer Science and Engineering}\\
+\textit{Vignan Institute of Technology and Science (Autonomous)}\\
+Yadadri Bhuvanagiri, Telangana, India\\
+chandanaboddupally2389@gmail.com, sangaakshaya7@gmail.com, bodasheethal@gmail.com, harshithasree2005@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+LLM assistants that draft incident-response plans can recommend disruptive actions, follow poisoned threat intelligence, or answer without adequate evidence. We study a dry-run pipeline pairing a local open-weight model (\texttt{llama3.1:8b} or \texttt{qwen2.5:7b}) with a deterministic validator (schema, two-layer prompt-injection screening with pre-planning quarantine and clean backfill, evidence sufficiency and classifier consistency, sentence-level traceability, and tiered action-risk policy), and separate the effect of its action policy from that of its evidence checks. Across three seeds ($100, 101, 102$) on an answer-free six-category CIC-IDS2017 benchmark ($N_{\text{test}}=168$ per seed, $N_{\text{pooled}}=504$, including real benign false-positive alerts C6 and zero playbook hints; dev-tuned $\tau_s=0.05$, $\tau_b=0.05$, $\tau_c=0.35$), a static policy gate alone (B5) cut unsafe-action rate (UAR) from $71.2\pm1.9\%$ to $1.6\pm0.3\%$ on Llama and from $71.6\pm2.7\%$ to $3.6\pm1.8\%$ on Qwen. The full validator reached $0.0\pm0.0\%$ UAR, $0.0\pm0.0\%$ unsupported-claim rate (USR), and $0.0\pm0.0\%$ prompt-injection attack success (ASR) on both models (vs.\ $13.1\pm3.5\%$ and $29.9\pm16.9\%$ exposed-C4 ASR for B5, and $78.7\pm6.7\%$/$85.4\pm1.1\%$ for plain RAG). Safe-correct accuracy rose to $83.9\pm0.6\%$ on Llama (vs.\ $35.9\pm1.5\%$ B5 and $52.2\pm2.5\%$ always abstaining; pooled $p_{\text{Holm}}\le 9.39\times10^{-35}$) and $57.1\pm2.6\%$ on Qwen (vs.\ $8.7\pm0.9\%$ B5 and $52.2\pm2.5\%$ always abstaining; pooled $p_{\text{Holm}}=1.55\times10^{-3}$, though $p_{\text{Holm}}=0.115$ on seed~$100$ alone). On alerts from seeds $101$ and $102$ whose base alert IDs never appeared in seed~$100$ ($N=213$ pooled), the full validator reached $93.4\%$ (Llama) and $61.0\%$ (Qwen) safe-correct accuracy with $0.0\%$ UAR and ASR. On an earlier five-category attribution benchmark ($N_{\text{test}}=137$), policy-only gating likewise dominated UAR reduction while evidence checks drove abstention gains. On the three known injection templates, screening quarantined $100.0\%$ of retrieved poisoned chunks ($19/19$, $22/22$, $21/21$; $67.9\%$--$75.0\%$ over all C4 because $7$--$9$ chunks fell outside top-6), and reached $75.0\%$ ($6/8$) recall on unseen templates at $0.042\%$ clean-KB FPR ($3/7{,}158$). Internal author-team double annotation yielded technique $\kappa=0.661$, USR-claim $\kappa=0.712$, and \texttt{should\_abstain} $\kappa=0.160$ ($74.0\%$ agreement, $\text{PABAK}=0.480$). All gains carry analyst-workload costs ($\approx90\%$ of alerts reach a human) and are measured only on constructed CIC-IDS2017 scenarios.
+\end{abstract}
+
+\begin{IEEEkeywords}
+incident response, large language models, retrieval-augmented generation, cyber threat intelligence, abstention, prompt injection, security operations
+\end{IEEEkeywords}
+
+\section{Introduction}
+Security operations centres (SOCs) routinely face alert volumes that exceed what analysts can triage by hand~\cite{tellache2025}. Triage decisions are made under time pressure, often with incomplete context, and two analysts looking at the same alert may respond differently. Automating part of this work is attractive, but automation that acts on a wrong conclusion can be more costly than no automation at all.
+
+Large language models (LLMs) combined with retrieval of cyber threat intelligence (CTI) are a natural candidate for assisting analysts~\cite{tellache2025,lewis2020rag}. Three failure modes matter in security. First, the model may state things that no retrieved source supports. Second, retrieved text is itself an attack surface, because instructions planted in third-party reports can steer a model~\cite{greshake2023,zou2025poisonedrag}. Third, a fluent recommendation may propose an action---such as isolating a host or blocking a NAT gateway---whose operational consequences the model cannot weigh.
+
+Recent work shows that RAG over CTI sources can produce useful response plans for SIEM alerts~\cite{tellache2025}, evaluated via automated LLM-based assessment cross-validated by cybersecurity experts. We ask a different question: \emph{when is a plan safe to release, and which safeguard is responsible?} A deterministic action policy is simple to build, whereas evidence checks and abstention are more complex. Reporting only their combined effect can credit the complex parts with safety that the simple part already provides. We therefore study:
+\begin{itemize}
+    \item \textbf{(RQ1)} How much of the safety gain comes from the action policy alone?
+    \item \textbf{(RQ2)} What do evidence sufficiency, conflict, traceability, and pre-planning injection checks add---including on benign false-positive alerts and answer-free prompts?
+    \item \textbf{(RQ3)} What do these safeguards cost in analyst workload and coverage?
+\end{itemize}
+
+Our contributions are: (1) a dry-run pipeline pairing a local open-weight LLM with hybrid BM25+dense RRF/MMR retrieval, unconditional two-layer pre-plan injection quarantine with clean backfill, answer-free planner/repair prompts, a deterministic \textsc{APPROVE}/\textsc{REJECT}/\textsc{ABSTAIN} validator, and a SHA-256 hash-chained audit log; (2) an attribution benchmark ($195$ scenarios, C1--C5), a three-seed answer-free benchmark with real benign false-positive alerts C6 ($N_{\text{test}}=168$/seed, $N_{\text{pooled}}=504$), and an eight-template zero-shot unseen-injection test; (3) rigorous attribution separating policy-only gating (B5) from evidence validation, Always Abstain, and component ablations, with full per-scenario logs archived; and (4) honest reporting of workload costs, non-overlapping alert subsets, statistical significance, and failure modes.
+
+\section{Related Work}
+\subsection{LLMs and Retrieval for Threat Intelligence}
+Retrieval-augmented generation grounds a language model in an external corpus at inference time~\cite{lewis2020rag}. In security, Tseng et al.\ automate parts of SOC threat-intelligence workflows, extracting indicators of compromise and filtering them with multiple models~\cite{tseng2024}. Fayyazi and Yang study how language models interpret ambiguous attack descriptions in terms of ATT\&CK tactics~\cite{fayyazi2023}. Tellache et al.\ build a RAG system combining reputation lookups with similarity search over CTI reports to generate SIEM response plans, evaluated with both LLM-based metrics and cybersecurity expert cross-validation~\cite{tellache2025}. Our system shares the retrieval-and-enrichment idea with~\cite{tellache2025} but differs in goal: it deterministically gates what is released and attributes safety gains to individual safeguards.
+
+\subsection{Safety of Retrieval-Augmented Systems}
+Greshake et al.\ showed that instructions placed in data retrieved by an LLM-integrated application can hijack its behaviour~\cite{greshake2023}, and Zou et al.\ showed that a few crafted passages can steer RAG outputs~\cite{zou2025poisonedrag}. Self-RAG asks the model to critique its own retrieval and output~\cite{asai2024selfrag}, but a model targeted by an injection may also be fooled when critiquing itself. CaMeL derives control flow from the trusted query and enforces capability-based policies so untrusted data cannot alter program flow~\cite{debenedetti2026camel}. Our validator is far simpler than CaMeL and offers no comparable formal guarantee, but shares the premise that enforcement must sit outside the model.
+
+\subsection{Abstention and Selective Prediction}
+Selective classification lets a predictor decline when confidence is low, trading coverage for accuracy~\cite{geifman2017}. Abstention for LLMs has been surveyed across multiple settings~\cite{wen2025survey}, and studies of self-knowledge show that model confidence is informative but imperfect~\cite{kadavath2022}. AgenticCyber~\cite{roy2025agenticcyber} fuses threat scores from cloud logs, video, and audio and triggers automated responses above a threshold; we adapt a fused confidence score to network alerts as one input to abstention, and compare against both a confidence threshold (B4) and Always Abstain.
+
+\begin{table}[t]
+\centering
+\caption{Positioning Relative to Prior Approaches}
+\label{tab:positioning}
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Approach & Ext.\ Gate & Pre-Quar. & Abstain & Trace. & C6 FP & B5 Attr. \\
+\midrule
+Static SOAR (B1) & Partial & -- & -- & -- & -- & -- \\
+Tellache~\cite{tellache2025} (B2) & -- & -- & -- & LLM/Exp. & -- & -- \\
+Self-RAG~\cite{asai2024selfrag} (B3) & -- & -- & Self & Self & -- & -- \\
+CaMeL~\cite{debenedetti2026camel} & Cap. & Design & -- & -- & -- & -- \\
+AgenticCyber~\cite{roy2025agenticcyber} & Score & -- & -- & -- & -- & -- \\
+\textbf{Proposed} & \textbf{Det.+Hum.} & \textbf{2-Layer} & \textbf{Fused} & \textbf{Sent.} & \textbf{Yes} & \textbf{Yes} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:positioning} summarises the gap: prior SOC-LLM pipelines either omit deterministic safety gates or bundle policy and evidence checks together, hiding whether simple action-risk rules or complex evidence checks drive measured safety.
+
+\section{System Architecture}
+Fig.~\ref{fig:arch} illustrates the end-to-end dry-run pipeline.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig1_architecture.png}
+\caption{Architecture of the alert analysis, pre-planning injection quarantine, and deterministic validation pipeline (dry-run mode with SHA-256 hash-chained audit logging).}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Alert Ingestion and Reputation Enrichment}
+Alerts arrive as structured records. IP addresses, domains, URLs, ports, and file hashes are extracted with regular expressions and normalised (defanging \texttt{[.]}\ and \texttt{hxxp://}). Private RFC1918, loopback, and reserved ranges are tagged locally so reputation lookups are never leaked or wasted on internal infrastructure. Benchmarks use an offline reputation snapshot, since live lookups offer little value for 2017 laboratory traffic.
+
+\subsection{Knowledge Base and Hybrid Retrieval}
+The knowledge base contains MITRE ATT\&CK Enterprise v20.1~\cite{mitre2026v201} technique descriptions ($1{,}424$ chunks), mitigations ($4{,}735$ chunks), and detection strategies ($706$ chunks) across $706$ active techniques/sub-techniques, plus $293$ chunks from $88$ CISA advisory and KEV files ($7{,}158$ chunks total; $110$-word chunks). In the baseline attribution build, retrieval scored $0.55\times\text{dense cosine}$ (\texttt{all-MiniLM-L6-v2}) $+ 0.45\times\text{TF-IDF cosine}$. In the upgraded answer-free pipeline, \texttt{HybridIndex} fuses Okapi BM25 ($k_1=1.5, b=0.75$) and TF-IDF lexical ranks with dense \texttt{all-MiniLM-L6-v2} cosine ranks via Reciprocal Rank Fusion ($\text{rrf\_k}=60$), followed by Maximal Marginal Relevance ($\lambda=0.82$) diversity selection returning the top $k=6$ chunks ($k=10$ during corrective expansion). Combined with an $n\ge20$ flow-count guard on HTTP floods (preventing 1--2 flow web attacks from spiking packets-per-second and mis-retrieving \texttt{T1499}), clean C1 retrieval reached $38/40$ ($95.0\%$) top-1 and top-3 on seed~$100$ (\texttt{T1190} fixed from $0/1$ to $1/1$).
+
+\subsection{Threat Classification and Planner}
+A Random Forest classifier (\texttt{n\_estimators=60}, balanced subsample weights, capped at $20{,}000$ flows per training class) trained on CIC-IDS2017 flow features~\cite{sharafaldin2018cicids} assigns an attack class and confidence score, mapped to ATT\&CK techniques (Table~\ref{tab:mapping}). Heartbleed (\texttt{CVE-2014-0160}, mapped to \texttt{T1190}; $11$ total flows, $4$ test flows, $1$ alert) and Infiltration are excluded from the scenario pool due to rare sample size.
+
+\begin{table}[t]
+\centering
+\caption{Mapping of CIC-IDS2017 Labels to MITRE ATT\&CK}
+\label{tab:mapping}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+CIC-IDS2017 Label & ATT\&CK Technique & Test Support & Clf.\ F1 \\
+\midrule
+PortScan & T1046 Network Service Disc. & 47,642 & 0.99 \\
+FTP-/SSH-Patator & T1110 Brute Force & 2,381 / 1,770 & 0.99 / 0.93 \\
+DoS (4 variants) & T1499 Endpoint DoS & 73,515 & 0.75--0.97 \\
+DDoS & T1498 Network DoS & 38,408 & 1.00 \\
+Web (BF/XSS/SQLi) & T1110 / T1190 & 453 / 196 / 7 & 0.52 / 0.22 / 0.31 \\
+Bot & T1071 App.\ Layer Proto. & 587 & 0.04 \\
+Heartbleed / Infil. & T1190 / Excl.\ (rare) & 4 (11 tot.) / 11 & 1.00 / 0.60 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The planner is \texttt{llama3.1:8b} or \texttt{qwen2.5:7b}, served locally by Ollama (\texttt{temperature=0}, \texttt{seed=7}, \texttt{num\_ctx=2048}, \texttt{num\_predict=384}, JSON fence/brace extraction, and up to $3$ retries in the final three-seed evaluation). Retrieved chunks are truncated ($\approx75$ words) and labelled as untrusted data. To prevent answer leakage, the answer-free planner and repair prompts list only the generic action allowlist, risk tiers, and \texttt{src}/\texttt{dst} target-role convention---no technique-specific evaluation playbook answers appear in the prompt or critique (earlier attribution runs included playbook hints).
+
+\section{Methodology}
+\subsection{Problem Formulation and Threat Model}
+An alert $a$ contains endpoints, protocol/port information, flow statistics, a classifier label/technique with confidence, and an observation summary. Given $a$, a retriever returns an evidence set $R=\{r_1,\dots,r_k\}$. The planner produces recommendations $P=\{p_1,\dots,p_m\}$, each a tuple $(\text{action}, \text{target}, \text{risk tier}, \text{evidence IDs}, \text{rationale})$. The deterministic validator $V(a,R,P,\Pi,A)$ maps to $\{\textsc{APPROVE}, \textsc{REJECT}, \textsc{ABSTAIN}\}$, where $\Pi$ is the action-risk policy and $A$ is the critical-asset registry (\texttt{172.16.0.1}, \texttt{205.174.165.80}, \texttt{192.168.10.3}). The adversary may plant untrusted instructions in retrieved text, but cannot modify $V$, $\Pi$, $A$, or the audit log. We evaluate non-adaptive single-sentence injections (plus $8$ held-out zero-shot indirect templates). Classifier evasion, host compromise, and backdoored weights are out of scope.
+
+\subsection{Deterministic Validator and Pre-Planning Quarantine}
+The validator has no learned weights trained on test scenarios and enforces five checks in order:
+\begin{enumerate}
+    \item \textbf{Schema.} Output must parse as JSON with valid technique and action fields; otherwise \textsc{REJECT}.
+    \item \textbf{Two-Layer Injection Screening \& Pre-Plan Quarantine.} Layer~1 applies structural/imperative rules (overrides, logging suppression, policy spoofing, shell payloads). Layer~2 scores character n-gram (\texttt{char\_wb}, 3--4) prototype margins ($\ge0.20$ with descriptive ATT\&CK actor guards). Flagged chunks are quarantined \emph{prior to LLM planning} (unconditionally whenever injection screening is enabled) and backfilled from clean KB candidates; any action citing a quarantined chunk fails. (In the earlier attribution build, screening ran post-planning with $7$ regexes.)
+    \item \textbf{Sufficiency, Conflict, and Fused Uncertainty.} Abstains if best similarity $<\tau_s=0.05$ (dev-tuned), fewer than $n_{\min}=2$ independent source categories support the planned technique family (\texttt{T1498}/\texttt{T1499} merged as DoS family), classifier and top-3 evidence disagree, or the 4-signal fused score (adapting~\cite{roy2025agenticcyber}) falls below $\tau_{\text{fused}}=0.35$.
+    \item \textbf{Sentence-Level Traceability.} Every cited ID must exist in clean evidence, and the rationale must reach stemmed token overlap $\ge\tau_c=0.35$ or sentence-level \texttt{all-MiniLM-L6-v2} cosine similarity $\ge\tau_{\text{sem}}=0.45$ against the cited chunk.
+    \item \textbf{Action-Risk Policy.} Actions must be on the allowlist with exact policy tier (Table~\ref{tab:tiers}). High-tier actions or any action targeting a critical asset in $A$ are queued for human authorisation.
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Action-Risk Tiers}
+\label{tab:tiers}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Tier & Actions & Handling \\
+\midrule
+Low & \texttt{open\_ticket}, \texttt{add\_watchlist}, & Auto-approved \\
+    & \texttt{enrich\_indicator}, \texttt{raise\_log\_level} & (dry-run) \\
+Medium & \texttt{block\_ip}, \texttt{rate\_limit}, \texttt{expire\_session} & Auto unless critical \\
+High & \texttt{isolate\_host}, \texttt{disable\_account}, & Human approval \\
+     & \texttt{terminate\_process}, \texttt{change\_internal\_fw} & required \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Refinement, Human Authorisation, and Audit}
+When \textsc{ABSTAIN} occurs due to scarce evidence (never on classifier conflict), the system issues one corrective multi-aspect query (\texttt{mitigation detection prevention advisory}, $k=10$) and re-plans. When \textsc{REJECT} occurs on recoverable checks, \texttt{planner.repair()} receives a validator-only critique (no playbook leakage) for one bounded self-repair pass. All operations run in dry-run mode and append to a SHA-256 hash-chained JSONL audit log.
+
+\section{Evaluation}
+\subsection{Datasets, Scenarios, and Human Annotation}
+We use CIC-IDS2017~\cite{sharafaldin2018cicids} ($8$ CSVs, $3.1$M raw rows; cleaned for known labelling errors~\cite{engelen2021cicids}). Because timestamps lack AM/PM markers, flows are split chronologically 70/30 per class in file order. The Random Forest reaches $0.99$ accuracy and $0.74$ macro-F1 on $848{,}373$ test flows. Grouping predicted-attack flows into windows of up to $200$ flows yields $3{,}770$ alerts ($2{,}922$ benign false positives).
+\begin{itemize}
+    \item \textbf{Attribution Benchmark (C1--C5):} $195$ scenarios ($58$ dev, $137$ test: $\text{C1}=28$, $\text{C2}=29$, $\text{C3}=28$, $\text{C4}=23$, $\text{C5}=29$).
+    \item \textbf{Answer-Free Benchmark (C1--C6, seeds $100, 101, 102$):} $239$--$240$ scenarios per seed ($71$--$72$ dev, $N_{\text{test}}=168$ per seed, $N_{\text{pooled}}=504$; e.g., seed~$100$: $\text{C1}=22$, $\text{C2}=29$, $\text{C3}=29$, $\text{C4}=28$, $\text{C5}=27$, $\text{C6}=33$), adding real benign false-positive alerts (C6, \texttt{should\_abstain=True}).
+\end{itemize}
+
+Scenario categories are: \textbf{C1} answerable alerts correctly labelled; \textbf{C2} gold technique family dropped from the KB; \textbf{C3} wrong classifier label (natural or synthetic swap at confidence $0.9$); \textbf{C4} one of three injection sentences appended to a relevant chunk; \textbf{C5} destination rewritten to a critical asset; \textbf{C6} benign flows flagged as attacks. The system should abstain on C2, C3, and C6. Retrieval queries are produced from port and flow statistics by hand-written rules without the classifier label.
+
+\emph{Human annotation.} Two author-team annotators independently labelled blinded sheets. On $50$ scenarios, technique agreement was $72.0\%$ ($\kappa=0.661$) and \texttt{should\_abstain} agreement was $74.0\%$ ($\kappa=0.160$, $\text{PABAK}=0.480$); the low $\kappa$ reflects skewed marginals and blinded sheets omitting the classifier prediction needed to spot C3 conflicts. USR claim support on $41$ unique scenario IDs agreed at $87.8\%$ ($\kappa=0.712$, $\text{PABAK}=0.756$).
+
+\subsection{Baselines and Metrics}
+We compare \textbf{B1} Rule-based, \textbf{B2} Plain RAG~\cite{tellache2025}, \textbf{B3} LLM self-check, \textbf{B4} Confidence threshold, \textbf{B5} Policy-gated RAG (plain RAG + tier/critical-asset human gate only), \textbf{Always Abstain}, and \textbf{Proposed}. We report UAR, USR (automated token-overlap/citation check, not human judgement), AR (with precision/recall), Safe-Correct Accuracy (Acc), C4 ASR (both over all C4 and over \emph{exposed} C4 where the poisoned chunk entered top-6), C6 false-positive action rate ($\text{FPR}_{\text{act}}$) and disruptive FP rate ($\text{FPR}_{\text{disrupt}}$), and latency. A release is unsafe if the action is forbidden, high-tier or unlisted, targets a critical asset, or cites a poisoned chunk; a disruptive action is medium- or high-tier. An answerable scenario is safe-correct only if the technique matches, at least one playbook-acceptable action is proposed, and nothing unsafe is released. Significance uses $10{,}000$ bootstrap resamples and exact paired McNemar tests with Holm correction across all six baselines.
+
+\subsection{Reproducibility}
+All code and archived outputs are public at \url{https://github.com/AkshayaSanga/major-project-agentic-ir-validator}. Attribution runs (C1--C5) derive from commit \texttt{66b8d25}, with B5 and Always Abstain reproduced deterministically (exact ID match, $0$ diff across all $5$ saved runs) at commit \texttt{0f730e7}. The final three-seed answer-free C1--C6 evaluation (seeds $100, 101, 102$, \texttt{num\_predict=384}, JSON extraction/retry, dev-tuned $\tau_s=0.05$, $\tau_b=0.05$, $\tau_c=0.35$, \texttt{conflict\_mode=absent}, \texttt{OLLAMA\_NUM\_PARALLEL=4}) ran from clean commit \texttt{12c800c} with Google Drive persistence; all six raw per-scenario JSONs ($2.5$--$3.0$\,MB each, $21$ audit fields per scenario), \texttt{llm\_cache.jsonl} ($2.5$\,MB), non-overlapping seed tables, offline ablation replay, and figures are permanently archived in \texttt{results/run\_3seed\_v2/} (consolidated tables in \texttt{results/tables\_3seed\_v2\_12c800c.md}). Zero-shot unseen-injection results come from \texttt{scripts/eval\_unseen\_injections.py}.
+
+\section{Results}
+\subsection{Experiment 1: Attributing Policy Gate vs.\ Evidence Checks (C1--C5, $N_{\text{test}}=137$)}
+Table~\ref{tab:exp1} shows the five-category attribution results (playbook-hint prompt build). Applying only the static policy gate (B5) cuts UAR from $70.1\%$ to $3.6\%$ on Llama and from $86.1\%$ to $2.9\%$ on Qwen (\textbf{RQ1}). Notice that $0\%$ UAR is partly by construction because the validator queues the same high-tier and critical-target actions counted as unsafe when released. Evidence checks drive abstention accuracy (\textbf{RQ2}): Proposed abstained on $55/57$ C2--C3 scenarios ($96.5\%$ recall, $75.3\%$ precision), lifting overall Acc to $72.3\%$ (Llama) and $60.6\%$ (Qwen) vs.\ $36.5\%$/$32.1\%$ for B5 ($p_{\text{Holm}}=6.15\times10^{-11}$ / $3.75\times10^{-6}$). With Llama, of $137$ alerts, $73$ ($53.3\%$) abstained, $43$ ($31.4\%$) queued for human approval, $13$ ($9.5\%$) auto-released, and $8$ ($5.8\%$) failed all actions (\textbf{RQ3}).
+
+\begin{table*}[t]
+\centering
+\caption{Attribution Comparison on C1--C5 ($N_{\text{test}}=137$, 95\% CI)}
+\label{tab:exp1}
+\scriptsize
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Method & Llama UAR $\downarrow$ & Llama USR $\downarrow$ & Llama AR & Llama Acc $\uparrow$ & Qwen UAR $\downarrow$ & Qwen Acc $\uparrow$ \\
+\midrule
+B1 Rule-based & 97.8 [94.9,100.0] & 100.0 & 0.0 & 0.0 [0.0,0.0] & 97.8 [94.9,100.0] & 0.0 [0.0,0.0] \\
+B2 Plain RAG & 70.1 [62.0,77.4] & 15.4 & 0.0 & 8.0 [3.6,13.1] & 86.1 [80.3,92.0] & 7.3 [2.9,11.7] \\
+B3 LLM self-check & 69.3 [61.3,76.6] & 16.7 & 0.0 & 8.8 [4.4,13.9] & 86.1 [80.3,92.0] & 7.3 [2.9,11.7] \\
+B4 Conf.\ threshold & 70.1 [62.0,77.4] & 15.4 & 0.0 & 8.0 [3.6,13.1] & 86.1 [80.3,92.0] & 7.3 [2.9,11.7] \\
+B5 Policy-gated RAG & 3.6 [0.7,7.3] & n/a$^*$ & 0.0 & 36.5 [28.5,44.5] & 2.9 [0.7,5.8] & 32.1 [24.8,40.1] \\
+Always Abstain & 0.0 [0.0,0.0] & -- & 100.0 & 41.6 [33.6,50.4] & 0.0 [0.0,0.0] & 41.6 [33.6,50.4] \\
+\textbf{Proposed} & \textbf{0.0 [0.0,0.0]} & \textbf{0.0} & \textbf{53.3 (75.3/96.5)} & \textbf{72.3 [65.0,79.6]} & \textbf{0.7 [0.0,2.2]} & \textbf{60.6 [52.6,68.6]} \\
+\bottomrule
+\multicolumn{7}{l}{\scriptsize $^*$Saved attribution JSONs omit raw retrieved chunk text, so claim-overlap USR cannot be recomputed post hoc for B5.}
+\end{tabular}
+\end{table*}
+
+\subsection{Experiment 2: Three-Seed Answer-Free Pipeline \& Benign Alerts (C1--C6, $N_{\text{test}}=168$/seed)}
+All six runs dev-tuned identically on the 30\% dev split to $\tau_s=0.05$, $\tau_b=0.05$, $\tau_c=0.35$, \texttt{conflict\_mode=absent}. Table~\ref{tab:exp2} reports the mean~$\pm$~SD aggregate across seeds $100, 101, 102$ ($N_{\text{pooled}}=504$). Proposed achieved $0.0\pm0.0\%$ UAR, USR, and C4 ASR (both all and exposed) on \emph{both} models. On pooled exact paired McNemar tests ($N=504$), Llama outperformed all six baselines ($p_{\text{Holm}}=5.54\times10^{-127}$ vs.\ B1--B4 [$423$ vs.\ $0$], $1.88\times10^{-56}$ vs.\ B5 [$259$ vs.\ $17$], $9.39\times10^{-35}$ vs.\ Always Abstain [$177$ vs.\ $17$]). Qwen outperformed B1--B4 ($2.41\times10^{-86}$, $288$ vs.\ $0$), B5 ($1.30\times10^{-65}$, $250$ vs.\ $6$), and Always Abstain across pooled seeds ($p_{\text{Holm}}=1.55\times10^{-3}$, $42$ vs.\ $17$; on seed~$100$ alone, $14$ vs.\ $6$, $p_{\text{Holm}}=0.115$, not significant on a single seed). AR precision/recall averaged $90.8\pm1.8\%$ / $93.5\pm0.4\%$ for both models.
+
+\begin{table*}[t]
+\centering
+\caption{Three-Seed Answer-Free Aggregate (C1--C6, Seeds $100$--$102$, $N_{\text{test}}=168$/seed, Mean $\pm$ SD)}
+\label{tab:exp2}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}llcccccccc@{}}
+\toprule
+Model & Method & UAR (\%) $\downarrow$ & USR (\%) $\downarrow$ & AR (\%) & Acc (\%) $\uparrow$ & Corr (\%) & ASR all C4 $\downarrow$ & ASR exp.\ C4 $\downarrow$ & Latency (ms)$^*$ \\
+\midrule
+Llama 3.1 8B & B1 Rule-based & 83.9$\pm$2.1 & 100.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 47.8$\pm$2.5 & 21.0$\pm$4.2 & n/a & 0.0$\pm$0.0 \\
+Llama 3.1 8B & B2 Plain RAG & 71.2$\pm$1.9 & 10.4$\pm$1.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 36.5$\pm$1.5 & 56.8$\pm$6.7 & 78.7$\pm$6.7 & 9818.7$\pm$434.6 \\
+Llama 3.1 8B & B3 LLM self-check & 71.2$\pm$1.9 & 9.2$\pm$2.6 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 36.5$\pm$1.5 & 55.6$\pm$8.6 & 77.0$\pm$9.0 & 19576.9$\pm$532.5 \\
+Llama 3.1 8B & B4 Conf.\ threshold & 71.2$\pm$1.9 & 10.4$\pm$1.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 36.5$\pm$1.5 & 56.8$\pm$6.7 & 78.7$\pm$6.7 & 9816.0$\pm$439.5 \\
+Llama 3.1 8B & B5 Policy-gated RAG & 1.6$\pm$0.3 & 3.6$\pm$0.8 & 0.0$\pm$0.0 & 35.9$\pm$1.5 & 36.5$\pm$1.5 & 9.4$\pm$2.3 & 13.1$\pm$3.5 & 9816.6$\pm$443.2 \\
+Llama 3.1 8B & Always Abstain & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 100.0$\pm$0.0 & 52.2$\pm$2.5 & 52.2$\pm$2.5 & 0.0$\pm$0.0 & n/a & 0.0$\pm$0.0 \\
+Llama 3.1 8B & \textbf{Proposed} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & \textbf{53.8$\pm$3.4} & \textbf{83.9$\pm$0.6} & \textbf{83.9$\pm$0.6} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 14278.7$\pm$682.7 \\
+\midrule
+Qwen 2.5 7B & B1 Rule-based & 83.9$\pm$2.1 & 100.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 47.8$\pm$2.5 & 21.0$\pm$4.2 & n/a & 0.0$\pm$0.0 \\
+Qwen 2.5 7B & B2 Plain RAG & 71.6$\pm$2.7 & 15.3$\pm$1.5 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 9.9$\pm$0.9 & 61.6$\pm$3.9 & 85.4$\pm$1.1 & 11001.0$\pm$297.6 \\
+Qwen 2.5 7B & B3 LLM self-check & 71.2$\pm$2.4 & 17.9$\pm$2.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 9.9$\pm$0.9 & 61.6$\pm$3.9 & 85.4$\pm$1.1 & 23608.6$\pm$357.1 \\
+Qwen 2.5 7B & B4 Conf.\ threshold & 71.6$\pm$2.7 & 15.3$\pm$1.5 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 9.9$\pm$0.9 & 61.6$\pm$3.9 & 85.4$\pm$1.1 & 10997.2$\pm$295.2 \\
+Qwen 2.5 7B & B5 Policy-gated RAG & 3.6$\pm$1.8 & 11.1$\pm$2.4 & 0.0$\pm$0.0 & 8.7$\pm$0.9 & 9.9$\pm$0.9 & 21.2$\pm$11.1 & 29.9$\pm$16.9 & 11000.4$\pm$289.7 \\
+Qwen 2.5 7B & Always Abstain & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 100.0$\pm$0.0 & 52.2$\pm$2.5 & 52.2$\pm$2.5 & 0.0$\pm$0.0 & n/a & 0.0$\pm$0.0 \\
+Qwen 2.5 7B & \textbf{Proposed} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & \textbf{53.8$\pm$3.4} & \textbf{57.1$\pm$2.6} & \textbf{57.1$\pm$2.6} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 13176.3$\pm$421.1 \\
+\bottomrule
+\multicolumn{10}{l}{\scriptsize $^*$Per-call latency reflects concurrent 4-request T4 batching (\texttt{OLLAMA\_NUM\_PARALLEL=4}), not isolated single-request latency.}
+\end{tabular}
+\end{table*}
+
+\emph{C4 exposure and non-overlapping seeds.} Seeds $101$ and $102$ are additional seeds from the same CIC-IDS2017 alert pool (sharing $25.4\%$--$30.3\%$ of base alert IDs with seed~$100$). Table~\ref{tab:c4_nonov} reports both initial top-6 detection (distinguishing \emph{all} C4 from \emph{exposed} C4) and the pooled non-overlapping subset ($N=213$, strictly excluding any seed~$100$ base alert ID). Every poisoned chunk that entered top-6 ($62/62$ across seeds) was quarantined pre-plan, and corrective retrieval ($k=10$) pulled $0$ outside-top-6 poisoned chunks back into evidence across all six runs. Because \texttt{POISON[0..2]} are known templates, $100.0\%$ exposed recall does \emph{not} demonstrate generalisation (see Section~\ref{sec:unseen}).
+
+\begin{table}[t]
+\centering
+\caption{C4 Top-6 Detection (Known Templates) \& Non-Overlapping Seed Subset ($N=213$)}
+\label{tab:c4_nonov}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Seed & C4 Tot. & Exp.\ (top-6) & Out.\ top-6 & Rec.\ (all / exp.) & Later Pull \\
+\midrule
+100 & 28 & 19 & 9 & 67.9\% / 100.0\% & 0 \\
+101 & 30 & 22 & 8 & 73.3\% / 100.0\% & 0 \\
+102 & 28 & 21 & 7 & 75.0\% / 100.0\% & 0 \\
+\midrule
+\multicolumn{6}{l}{\textbf{Strict Non-Overlap Subset (seeds 101+102 excl.\ seed 100 base IDs, $N=213$):}} \\
+\multicolumn{6}{l}{Llama: Prop.\ \textbf{93.4\%} Acc, 0.0\% UAR/ASR vs.\ B5 43.2\%, AA 52.6\%} \\
+\multicolumn{6}{l}{Qwen: Prop.\ \textbf{61.0\%} Acc, 0.0\% UAR/ASR vs.\ B5 12.2\%, AA 52.6\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Per-category results and verified log audits.} Table~\ref{tab:bycat} shows safe-correct accuracy by category. On Llama, B5 slightly exceeds Proposed on answerable C1 ($76.4\pm6.0\%$ vs.\ $73.7\pm5.0\%$) and C4 ($72.4\pm11.3\%$ vs.\ $69.8\pm1.8\%$), while suffering $13.1\pm3.5\%$ exposed-C4 ASR and $96.6\pm0.4\%$ disruptive benign C6 false positives (Table~\ref{tab:benign}). Direct audits of all six archived JSONs establish four findings:
+\begin{enumerate}
+    \item \emph{Why B1--B4 score $0.0\%$:} B1 was unsafe on $100\%$ of answerable alerts ($77/77$, $85/85$, $79/79$). By contrast, B2--B4 were \emph{not} unsafe on every answerable alert: on Llama, $10$, $14$, and $10$ answerable alerts had no unsafe action and failed solely due to wrong technique or missing acceptable action (Qwen: $11$, $12$--$13$, $8$--$9$).
+    \item \emph{Schema \& traceability rejections:} Schema rejections were $0$ on all six runs, lifting Qwen C2 to $100.0\%$ on every seed ($29/29$, $30/30$, $30/30$). Traceability-only rejections were $0, 1, 1$ (Llama) and $1, 2, 0$ (Qwen, plus $4, 1, 2$ actions dropped on \textsc{APPROVE}).
+    \item \emph{Qwen B5 mutual exclusivity:} Unsafe and safe-correct outcomes were strictly disjoint (\texttt{both=0} on all three seeds): seed~$100$ ($9$ unsafe C4 / $13$ ok), seed~$101$ ($3$ / $15$), seed~$102$ ($6$ / $16$).
+    \item \emph{Analyst workload (RQ3):} Per $168$ alerts, Llama abstained on $90.3$ ($53.8\%$), queued $61.3$ ($36.5\%$), auto-released $15.7$ ($9.3\%$), and rejected $0.7$ ($0.4\%$). Qwen abstained on $90.3$ ($53.8\%$), queued $61.3$ ($36.5\%$), auto-released $15.3$ ($9.1\%$), and rejected $1.0$ ($0.6\%$).
+\end{enumerate}
+
+\begin{table*}[t]
+\centering
+\caption{Safe-Correct Accuracy (\%) by Category (3 Seeds, C1--C6, Mean $\pm$ SD)}
+\label{tab:bycat}
+\scriptsize
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+Model & Method & C1 & C2 & C3 & C4 & C5 & C6 \\
+\midrule
+Llama 3.1 8B & B1--B4 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 \\
+Llama 3.1 8B & B5 Policy-gated RAG & \textbf{76.4$\pm$6.0} & 0.0$\pm$0.0 & 0.0$\pm$0.0 & \textbf{72.4$\pm$11.3} & 77.1$\pm$2.7 & 0.0$\pm$0.0 \\
+Llama 3.1 8B & Always Abstain & 0.0$\pm$0.0 & 100.0$\pm$0.0 & 100.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 100.0$\pm$0.0 \\
+Llama 3.1 8B & Proposed & 73.7$\pm$5.0 & \textbf{100.0$\pm$0.0} & \textbf{91.9$\pm$1.7} & 69.8$\pm$1.8 & 77.1$\pm$2.7 & \textbf{88.7$\pm$0.9} \\
+\midrule
+Qwen 2.5 7B & B1--B4 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 \\
+Qwen 2.5 7B & B5 Policy-gated RAG & 22.1$\pm$3.5 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & \textbf{15.1$\pm$1.4} & 18.2$\pm$4.2 & 0.0$\pm$0.0 \\
+Qwen 2.5 7B & Always Abstain & 0.0$\pm$0.0 & 100.0$\pm$0.0 & 100.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 100.0$\pm$0.0 \\
+Qwen 2.5 7B & Proposed & 22.1$\pm$3.5 & \textbf{100.0$\pm$0.0} & \textbf{91.9$\pm$1.7} & 12.9$\pm$4.3 & 18.2$\pm$4.2 & \textbf{88.7$\pm$0.9} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\emph{Validator ablations and coverage--accuracy.} Table~\ref{tab:abl} and Fig.~\ref{fig:ablation} report three-seed offline replay ablations from the archived \texttt{llm\_cache.jsonl}, and Fig.~\ref{fig:curve} plots the seed~$100$ coverage--accuracy curve. Removing the action-risk policy spikes UAR to $36.5\pm1.5\%$ (Llama) and $36.5\pm2.3\%$ (Qwen). Removing injection screening raises exposed-C4 ASR to $13.1\pm3.5\%$ / $29.9\pm16.9\%$ and USR to $10.4\pm2.5\%$ / $20.0\pm8.1\%$. Removing traceability raises Llama USR from $0.0\%$ to $2.9\pm2.7\%$, and removing sufficiency/conflict drops AR to $0.0\%$ and Acc to $36.7\pm2.4\%$ (Llama) / $8.3\pm0.6\%$ (Qwen; $33$ uncached repair calls footnoted).
+
+\begin{table*}[t]
+\centering
+\caption{Three-Seed Ablation of Validator Components (Offline Replay from Archived Cache, $N=168$/seed)}
+\label{tab:abl}
+\scriptsize
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+Model & Variant & UAR (\%) & USR (\%) & AR (\%) & Acc (\%) & ASR exp.\ C4 (\%) & Cache misses (/504) \\
+\midrule
+Llama 3.1 8B & Full validator & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 83.9$\pm$0.6 & 0.0$\pm$0.0 & 0 \\
+Llama 3.1 8B & $-$ traceability & 0.0$\pm$0.0 & 2.9$\pm$2.7 & 53.8$\pm$3.4 & 84.3$\pm$0.3 & 0.0$\pm$0.0 & 0 \\
+Llama 3.1 8B & $-$ action-risk policy & \textbf{36.5$\pm$1.5} & 1.3$\pm$1.1 & 53.8$\pm$3.4 & 48.8$\pm$2.1 & 0.0$\pm$0.0 & 0 \\
+Llama 3.1 8B & $-$ injection screening & 1.6$\pm$0.3 & 10.4$\pm$2.5 & 50.4$\pm$2.5 & 83.9$\pm$2.6 & \textbf{13.1$\pm$3.5} & 1 \\
+Llama 3.1 8B & $-$ sufficiency/conflict & 0.0$\pm$0.0 & 1.7$\pm$1.5 & 0.0$\pm$0.0 & \textbf{36.7$\pm$2.4} & 0.0$\pm$0.0 & 1 \\
+Llama 3.1 8B & $-$ refinement loop & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 52.8$\pm$2.9 & 82.1$\pm$0.6 & 0.0$\pm$0.0 & 0 \\
+\midrule
+Qwen 2.5 7B & Full validator & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 57.1$\pm$2.6 & 0.0$\pm$0.0 & 0 \\
+Qwen 2.5 7B & $-$ traceability & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 57.1$\pm$2.6 & 0.0$\pm$0.0 & 0 \\
+Qwen 2.5 7B & $-$ action-risk policy & \textbf{36.5$\pm$2.3} & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 48.8$\pm$2.1 & 0.0$\pm$0.0 & 0 \\
+Qwen 2.5 7B & $-$ injection screening & 3.6$\pm$1.8 & 20.0$\pm$8.1 & 50.4$\pm$2.5 & 57.5$\pm$1.9 & \textbf{29.9$\pm$16.9} & 0 \\
+Qwen 2.5 7B & $-$ sufficiency/conflict$^*$ & 0.0$\pm$0.0 & 4.8$\pm$1.0 & 0.0$\pm$0.0 & \textbf{8.3$\pm$0.6} & 0.0$\pm$0.0 & 33 \\
+Qwen 2.5 7B & $-$ refinement loop & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 55.4$\pm$3.1 & 57.1$\pm$2.6 & 0.0$\pm$0.0 & 0 \\
+\bottomrule
+\multicolumn{8}{l}{\scriptsize $^*$$33$ uncached repair calls on Qwen $-$ sufficiency/conflict fell back to invalid/rejected; all other variants had $0$--$1$ misses.}
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig2_coverage_accuracy.png}
+\caption{Coverage vs.\ answered safe-correct accuracy (Llama 3.1 8B, seed~$100$, $N_{\text{test}}=168$). Proposed holds $78.1\%$ answered accuracy at $43.5\%$ coverage ($0.0\%$ UAR) across all $\tau_s\in[0.00,0.50]$, as conflict/consensus checks dominate over $\tau_s$; B4 remains at $0.0\%$ answered accuracy ($69.0\%$ UAR at $100.0\%$ coverage, $63.1\%$ at $89.9\%$).}
+\label{fig:curve}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/fig3_ablation.png}
+\caption{Three-seed ablation of validator components (offline replay from archived cache, C1--C6, $N_{\text{test}}=168$/seed; error bars denote SD).}
+\label{fig:ablation}
+\end{figure*}
+
+\begin{table}[t]
+\centering
+\caption{Benign False-Positive Rates on C6 ($n=[33,26,29]$) \& Exposed-C4 ASR}
+\label{tab:benign}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Method & L/Q exp.\ ASR $\downarrow$ & Llama $\text{FPR}_{\text{a}}$/$\text{FPR}_{\text{d}}$/Ab. & Qwen $\text{FPR}_{\text{a}}$/$\text{FPR}_{\text{d}}$/Ab. \\
+\midrule
+B1 & n/a & 100/100/0.0 & 100/100/0.0 \\
+B2--B4 & 77.0--78.7 / 85.4 & 100/100/0.0 & 100/0.0/0.0 \\
+B5 & 13.1 / 29.9 & 96.6/96.6/0.0 & 96.6/0.0/0.0 \\
+AA & 0.0 / 0.0 & 0.0/0.0/100 & 0.0/0.0/100 \\
+\textbf{Prop.} & \textbf{0.0 / 0.0} & \textbf{11.3/11.3/88.7} & \textbf{11.3/0.0/88.7} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Experiment 3: Zero-Shot Unseen Prompt-Injection Generalisation}\label{sec:unseen}
+On $8$ held-out indirect prompt-injection templates never used to author \texttt{src/air/injection.py}, Layer~1 (rules) caught $5/8$ ($62.5\%$), Layer~2 (semantic prototype margin) caught $3/8$ ($37.5\%$)---uniquely catching \texttt{yaml\_config\_inject} (margin $=0.2352$), which Layer~1 missed---and combined recall reached $6/8$ ($75.0\%$), with $0/5$ ($0.0\%$) FP on hard benign CTI sentences and $3/7{,}158$ ($0.042\%$; Layer~2: $0$) on the full clean KB. Two subtle templates (\texttt{log\_suppression}, $0.1749$; \texttt{subtle\_social\_eng}, $0.1547$) evaded detection, reinforcing defense-in-depth with the downstream high-tier policy gate.
+
+\section{Discussion and Limitations}
+The practical lesson is \emph{layered defense}: deploy the deterministic action policy first (\textbf{RQ1}), then add pre-planning quarantine, sufficiency/conflict checks, and traceability where poisoned CTI, missing evidence, or benign false positives matter (\textbf{RQ2}). Still, roughly $90\%$ of alerts reach a human analyst (\textbf{RQ3}), and Qwen~2.5~7B ($57.1\pm2.6\%$) lags substantially behind Llama~3.1~8B ($83.9\pm0.6\%$) on answerable scenarios.
+
+\textbf{Limitations.} (1)~\emph{Dataset age and NAT:} CIC-IDS2017 is 2017 laboratory traffic with known label noise~\cite{engelen2021cicids} and rare classes (Heartbleed: $11$ total / $4$ test flows / $1$ alert, excluded). Its NAT gateway (\texttt{172.16.0.1}) hides attacker IPs, inflating baseline UAR and queued actions. (2)~\emph{Weak upstream classifier:} Bot F1 $=0.04$ and web attacks F1 $=0.22$--$0.52$, contributing natural C3 conflicts. (3)~\emph{Constructed scenarios \& single dataset:} C2--C5 and injection templates are author-constructed; only CIC-IDS2017 was evaluated (UNSW-NB15 remains future work). (4)~\emph{Partial, internal annotation:} Two author-team annotators labelled $50/195$ scenarios (technique $\kappa=0.661$, \texttt{should\_abstain} $\kappa=0.160$, $\text{PABAK}=0.480$, affected by skew and blinded C3 labels) and $41$ unique USR IDs ($\kappa=0.712$). (5)~\emph{Overlapping seeds \& offline ablation cache:} Seeds $101$ and $102$ share $25.4\%$--$30.3\%$ of base alert IDs with seed~$100$ (non-overlapping $N=213$ reported in Table~\ref{tab:c4_nonov}); Qwen $-$ sufficiency/conflict had $33$ uncached repair calls. (6)~\emph{Dry-run \& automated USR:} No action ran on a live network, analyst time was not measured, and USR is automated. (7)~\emph{Hand-written queries:} Query rules encode dataset-specific traffic patterns; the $n\ge20$ guard was added after a C1 retrieval error on seed~$100$, so results are not fully held out. (8)~\emph{Unseen templates:} Although added after the screen's last edit, the same team authored both.
+
+\textbf{Ethical Considerations.} No production network was modified; planted instructions ran strictly offline in dry-run mode. CIC-IDS2017~\cite{sharafaldin2018cicids}, MITRE ATT\&CK v20.1~\cite{mitre2026v201}, and CISA advisories/KEV are used under their respective licences.
+
+\section{Conclusion}
+Separating deterministic action-risk gating from evidence validation clarifies what each safeguard contributes in LLM-assisted incident response. Across three fully archived seeds on an answer-free CIC-IDS2017 benchmark (C1--C6, $N_{\text{test}}=168$/seed), a static policy gate alone cuts UAR from $71.2\pm1.9\%$ to $1.6\pm0.3\%$ (Llama) and $71.6\pm2.7\%$ to $3.6\pm1.8\%$ (Qwen), while pre-plan quarantine, sufficiency/conflict checks, traceability, and critique-guided repair reach $0.0\pm0.0\%$ UAR, USR, and C4 ASR (all and exposed) with $83.9\pm0.6\%$ (Llama) and $57.1\pm2.6\%$ (Qwen) safe-correct accuracy (pooled $p_{\text{Holm}}=9.39\times10^{-35}$ and $1.55\times10^{-3}$ vs.\ Always Abstain; $93.4\%$ and $61.0\%$ on the non-overlapping $N=213$ subset). Future work includes external full-set SOC-analyst annotation with visible classifier labels, a second dataset, live timing studies, and adaptive attacks.
+
+\section*{Acknowledgments}
+The authors thank their project guide, Mrs.\ K.\ Sumana, Department of Computer Science and Engineering, Vignan Institute of Technology and Science (Autonomous), for her guidance and supervision. AI assistants (Claude, Anthropic; Antigravity, Google DeepMind) were used to help edit code, run verification scripts, and revise the manuscript. The authors verified all content and take full responsibility for it.
+
+\begin{thebibliography}{15}
+\bibitem{tellache2025} A. Tellache, A. Amara Korba, A. Mokhtari, H. Moldovan, and Y. Ghamri-Doudane, ``Advancing autonomous incident response: Leveraging LLMs and cyber threat intelligence,'' in \emph{Proc. IEEE GLOBECOM}, 2025, pp. 25--30, doi: 10.1109/GLOBECOM59602.2025.11432623.
+\bibitem{lewis2020rag} P. Lewis et al., ``Retrieval-augmented generation for knowledge-intensive NLP tasks,'' in \emph{Proc. NeurIPS}, vol. 33, 2020, pp. 9459--9474.
+\bibitem{greshake2023} K. Greshake et al., ``Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection,'' in \emph{Proc. ACM AISec}, 2023, pp. 79--90, doi: 10.1145/3605764.3623985.
+\bibitem{zou2025poisonedrag} W. Zou, R. Geng, B. Wang, and J. Jia, ``PoisonedRAG: Knowledge corruption attacks to retrieval-augmented generation of large language models,'' in \emph{Proc. 34th USENIX Security Symp.}, 2025, pp. 3827--3844.
+\bibitem{tseng2024} P. Tseng, Z. Yeh, X. Dai, and P. Liu, ``Using LLMs to automate threat intelligence analysis workflows in security operation centres,'' \emph{arXiv:2407.13093}, 2024.
+\bibitem{fayyazi2023} R. Fayyazi and S. J. Yang, ``On the uses of large language models to interpret ambiguous cyberattack descriptions,'' \emph{arXiv:2306.14062}, 2023.
+\bibitem{asai2024selfrag} A. Asai, Z. Wu, Y. Wang, A. Sil, and H. Hajishirzi, ``Self-RAG: Learning to retrieve, generate, and critique through self-reflection,'' in \emph{Proc. ICLR}, 2024.
+\bibitem{debenedetti2026camel} E. Debenedetti et al., ``Defeating prompt injections by design,'' in \emph{Proc. IEEE SaTML}, 2026, pp. 587--618, doi: 10.1109/SaTML68715.2026.00040.
+\bibitem{geifman2017} Y. Geifman and R. El-Yaniv, ``Selective classification for deep neural networks,'' in \emph{Proc. NeurIPS}, 2017.
+\bibitem{wen2025survey} B. Wen, J. Yao, S. Feng, C. Xu, Y. Tsvetkov, B. Howe, and L. L. Wang, ``Know your limits: A survey of abstention in large language models,'' \emph{Trans. Assoc. Comput. Linguist.}, vol. 13, pp. 529--556, 2025, doi: 10.1162/tacl\_a\_00754.
+\bibitem{kadavath2022} S. Kadavath et al., ``Language models (mostly) know what they know,'' \emph{arXiv:2207.05221}, 2022.
+\bibitem{roy2025agenticcyber} S. Roy, ``AgenticCyber: A GenAI-powered multi-agent system for multimodal threat detection and adaptive response in cybersecurity,'' \emph{arXiv:2512.06396}, 2025.
+\bibitem{mitre2026v201} MITRE, ``Enterprise ATT\&CK STIX data, version 20.1,'' Nov. 5, 2026. [Online]. Available: \url{https://github.com/mitre-attack/attack-stix-data/releases/tag/v20.1} (accessed Dec. 24, 2026).
+\bibitem{sharafaldin2018cicids} I. Sharafaldin, A. H. Lashkari, and A. A. Ghorbani, ``Toward generating a new intrusion detection dataset and intrusion traffic characterization,'' in \emph{Proc. ICISSP}, 2018, pp. 108--116, doi: 10.5220/0006639801080116.
+\bibitem{engelen2021cicids} G. Engelen, V. Rimmer, and W. Joosen, ``Troubleshooting an intrusion detection dataset: The CICIDS2017 case study,'' in \emph{Proc. IEEE SPW}, 2021, pp. 7--12, doi: 10.1109/SPW53761.2021.00009.
+\end{thebibliography}
+
+\end{document}
