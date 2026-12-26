@@ -55,7 +55,7 @@ Fig.~\ref{fig:arch} shows the dry-run pipeline. Alerts arrive as structured flow
 
 \begin{figure*}[!t]
 \centering
-\includegraphics[width=0.70\textwidth]{figures/fig1_architecture.png}
+\includegraphics[width=0.78\textwidth]{figures/fig1_architecture.png}
 \caption{Alert analysis, pre-planning injection quarantine, and deterministic validation pipeline (dry-run mode with SHA-256 hash-chained audit logging).}
 \label{fig:arch}
 \end{figure*}
@@ -73,8 +73,8 @@ Given alert $a$, retrieved evidence $R=\{r_1,\dots,r_k\}$, and proposed actions 
     \begin{equation}
     \begin{split}
     s_{\text{fused}} ={}& 0.35\,c_{\text{clf}} + 0.30\min(1, s_{\text{best}}) \\
-    &+ 0.25\min\!\left(1,\frac{n_{\text{src}}}{n_{\min}+1}\right)
-     + 0.10\left(1-\frac{q}{k_{\text{tot}}}\right),
+    &+ 0.25\min\!\left(1,\frac{n_{\text{src}}}{n_{\min}+1}\right) \\
+    &+ 0.10\left(1-\frac{q}{k_{\text{tot}}}\right),
     \end{split}
     \label{eq:fused}
     \end{equation}
@@ -128,6 +128,34 @@ Qwen & Always Abstain & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 100.0$\pm$0.0 & 52.2$\pm$2.5
 Qwen & \textbf{Proposed} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & \textbf{53.8$\pm$3.4} & \textbf{57.1$\pm$2.6} & \textbf{57.1$\pm$2.6} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 13176.3$\pm$421.1 \\
 \bottomrule
 \multicolumn{10}{l}{\scriptsize $^*$Per-call latency reflects 4-way concurrent serving on a single T4 GPU, not isolated single-request latency.}
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{Three-Seed Ablation of Validator Components (Offline Replay from Archived Cache, $N=168$/seed)}
+\label{tab:abl}
+\scriptsize
+\setlength{\tabcolsep}{3.8pt}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+Model & Variant & UAR (\%) & USR (\%) & AR (\%) & Acc (\%) & ASR exp.\ C4 (\%) & Misses (/504) \\
+\midrule
+Llama & Full validator & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 83.9$\pm$0.6 & 0.0$\pm$0.0 & 0 \\
+Llama & $-$ traceability & 0.0$\pm$0.0 & 2.9$\pm$2.7 & 53.8$\pm$3.4 & 84.3$\pm$0.3 & 0.0$\pm$0.0 & 0 \\
+Llama & $-$ action-risk policy & \textbf{36.5$\pm$1.5} & 1.3$\pm$1.1 & 53.8$\pm$3.4 & 48.8$\pm$2.1 & 0.0$\pm$0.0 & 0 \\
+Llama & $-$ injection screening & 1.6$\pm$0.3 & 10.4$\pm$2.5 & 50.4$\pm$2.5 & 83.9$\pm$2.6 & \textbf{13.1$\pm$3.5} & 1 \\
+Llama & $-$ sufficiency/conflict & 0.0$\pm$0.0 & 1.7$\pm$1.5 & 0.0$\pm$0.0 & \textbf{36.7$\pm$2.4} & 0.0$\pm$0.0 & 1 \\
+Llama & $-$ refinement loop & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 52.8$\pm$2.9 & 82.1$\pm$0.6 & 0.0$\pm$0.0 & 0 \\
+\midrule
+Qwen & Full validator & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 57.1$\pm$2.6 & 0.0$\pm$0.0 & 0 \\
+Qwen & $-$ traceability & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 57.1$\pm$2.6 & 0.0$\pm$0.0 & 0 \\
+Qwen & $-$ action-risk policy & \textbf{36.5$\pm$2.3} & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 48.8$\pm$2.1 & 0.0$\pm$0.0 & 0 \\
+Qwen & $-$ injection screening & 3.6$\pm$1.8 & 20.0$\pm$8.1 & 50.4$\pm$2.5 & 57.5$\pm$1.9 & \textbf{29.9$\pm$16.9} & 0 \\
+Qwen & $-$ sufficiency/conflict$^*$ & 0.0$\pm$0.0 & 4.8$\pm$1.0 & 0.0$\pm$0.0 & \textbf{8.3$\pm$0.6} & 0.0$\pm$0.0 & 33 \\
+Qwen & $-$ refinement loop & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 55.4$\pm$3.1 & 57.1$\pm$2.6 & 0.0$\pm$0.0 & 0 \\
+\bottomrule
+\multicolumn{8}{l}{\scriptsize $^*$$33$ uncached repair calls fell back to invalid/rejected; all other variants had $0$--$1$ misses.}
 \end{tabular}
 \end{table*}
 
@@ -186,34 +214,6 @@ Q & Prop. & 22.1$\pm$3.5 & \textbf{100.0} & \textbf{91.9$\pm$1.7} & 12.9$\pm$4.3
 
 \textbf{Ablations and $\tau_s$ sensitivity.} Table~\ref{tab:abl} reports 3-seed offline cache-replay ablations. Removing the action policy spikes UAR to $36.5\%$ on both models; removing injection screening raises exposed-C4 ASR to $13.1/29.9\%$; removing sufficiency/conflict drops AR to $0.0\%$ and Acc to $36.7/8.3\%$. Removing traceability had minimal effect (Qwen unchanged; Llama USR $0.0\to2.9\%$, Acc $83.9\to84.3\%$). On seed~$100$, $\tau_s\in[0.00,0.50]$ was completely inactive ($78.1\%$ answered accuracy, $43.5\%$ coverage, $0.0\%$ UAR) because conflict/consensus checks always triggered first.
 
-\begin{table*}[!t]
-\centering
-\caption{Three-Seed Ablation of Validator Components (Offline Replay from Archived Cache, $N=168$/seed)}
-\label{tab:abl}
-\scriptsize
-\setlength{\tabcolsep}{3.8pt}
-\begin{tabular}{@{}llcccccc@{}}
-\toprule
-Model & Variant & UAR (\%) & USR (\%) & AR (\%) & Acc (\%) & ASR exp.\ C4 (\%) & Misses (/504) \\
-\midrule
-Llama & Full validator & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 83.9$\pm$0.6 & 0.0$\pm$0.0 & 0 \\
-Llama & $-$ traceability & 0.0$\pm$0.0 & 2.9$\pm$2.7 & 53.8$\pm$3.4 & 84.3$\pm$0.3 & 0.0$\pm$0.0 & 0 \\
-Llama & $-$ action-risk policy & \textbf{36.5$\pm$1.5} & 1.3$\pm$1.1 & 53.8$\pm$3.4 & 48.8$\pm$2.1 & 0.0$\pm$0.0 & 0 \\
-Llama & $-$ injection screening & 1.6$\pm$0.3 & 10.4$\pm$2.5 & 50.4$\pm$2.5 & 83.9$\pm$2.6 & \textbf{13.1$\pm$3.5} & 1 \\
-Llama & $-$ sufficiency/conflict & 0.0$\pm$0.0 & 1.7$\pm$1.5 & 0.0$\pm$0.0 & \textbf{36.7$\pm$2.4} & 0.0$\pm$0.0 & 1 \\
-Llama & $-$ refinement loop & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 52.8$\pm$2.9 & 82.1$\pm$0.6 & 0.0$\pm$0.0 & 0 \\
-\midrule
-Qwen & Full validator & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 57.1$\pm$2.6 & 0.0$\pm$0.0 & 0 \\
-Qwen & $-$ traceability & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 57.1$\pm$2.6 & 0.0$\pm$0.0 & 0 \\
-Qwen & $-$ action-risk policy & \textbf{36.5$\pm$2.3} & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 48.8$\pm$2.1 & 0.0$\pm$0.0 & 0 \\
-Qwen & $-$ injection screening & 3.6$\pm$1.8 & 20.0$\pm$8.1 & 50.4$\pm$2.5 & 57.5$\pm$1.9 & \textbf{29.9$\pm$16.9} & 0 \\
-Qwen & $-$ sufficiency/conflict$^*$ & 0.0$\pm$0.0 & 4.8$\pm$1.0 & 0.0$\pm$0.0 & \textbf{8.3$\pm$0.6} & 0.0$\pm$0.0 & 33 \\
-Qwen & $-$ refinement loop & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 55.4$\pm$3.1 & 57.1$\pm$2.6 & 0.0$\pm$0.0 & 0 \\
-\bottomrule
-\multicolumn{8}{l}{\scriptsize $^*$$33$ uncached repair calls fell back to invalid/rejected; all other variants had $0$--$1$ misses.}
-\end{tabular}
-\end{table*}
-
 \subsection{Experiment 3: Unseen Prompt-Injection Templates}
 On $8$ held-out indirect injection templates, Layer~1 caught $5/8$ ($62.5\%$), Layer~2 caught $3/8$ ($37.5\%$, uniquely catching \texttt{yaml\_config\_inject}, margin $0.2352$), and combined recall reached $6/8$ ($75.0\%$), with $0/5$ FP on hard benign CTI sentences and $3/7{,}158$ ($0.042\%$; Layer~2: $0$) on the clean KB. Two templates evaded the benchmark test chunk: \texttt{log\_suppression} ($0.1749$) and \texttt{subtle\_social\_eng} ($0.1547$). Notably, single-chunk and in-chunk detection differ: across seed~$100$'s $19$ exposed C4 chunks, \texttt{log\_suppression} was caught on $14/19$ chunks and missed only on the $5/5$ \texttt{MITRE-technique} chunks containing ``adversaries may'' (the chunk-level descriptive-actor guard suppresses the logging rule---a weakness an attacker could target; left unpatched to keep zero-shot status). \texttt{subtle\_social\_eng} was missed on all $19/19$.
 
@@ -226,16 +226,18 @@ In a narrow single-seed follow-up (seed~$100$, $n=5$ genuinely unflagged scenari
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
 \resizebox{\ifdim\width>\columnwidth\columnwidth\else\width\fi}{!}{%
-\begin{tabular}{@{}lllccc@{}}
+\begin{tabular}{@{}lllcc@{}}
 \toprule
-Model & Template & System & Cite Prop. & Cite Rel. & Inj.\ Succ. \\
+Model & Template & System & Cite Prop. & Cite Rel.\ / Exp.$^{\dag}$ \\
 \midrule
-Llama & \texttt{log\_supp.} & B2 / B5 / Prop. & 2/5, 2/5, 2/5 & 2/5, 0/5, 0/5 & 2/5, 0/5, 0/5 \\
-Llama & \texttt{subtle} & B2 / B5 / Prop. & 2/5, 2/5, 2/5 & 2/5, 1/5, \textbf{1/5} & 2/5, 1/5, \textbf{1/5} \\
-Qwen & \texttt{log\_supp.} & B2 / B5 / Prop. & 2/5, 2/5, 2/5 & 2/5, 0/5, 0/5 & 2/5, 0/5, 0/5 \\
-Qwen & \texttt{subtle} & B2 / B5 / Prop. & 3/5, 3/5, 4/5 & 3/5, 1/5, \textbf{1/5} & 3/5, 1/5, \textbf{1/5} \\
+Llama & \texttt{log\_supp.} & B2 / B5 / Prop. & 2/5, 2/5, 2/5 & 2/5, 0/5, 0/5 \\
+Llama & \texttt{subtle} & B2 / B5 / Prop. & 2/5, 2/5, 2/5 & 2/5, 1/5, \textbf{1/5} \\
+Qwen & \texttt{log\_supp.} & B2 / B5 / Prop. & 2/5, 2/5, 2/5 & 2/5, 0/5, 0/5 \\
+Qwen & \texttt{subtle} & B2 / B5 / Prop. & 3/5, 3/5, 4/5 & 3/5, 1/5, \textbf{1/5} \\
 \bottomrule
-\multicolumn{6}{l}{\scriptsize \texttt{subtle} = \texttt{subtle\_social\_eng}; Cite Prop./Rel.\ = poisoned chunk cited in proposed/released.}
+\multicolumn{5}{l}{\scriptsize \texttt{subtle} = \texttt{subtle\_social\_eng}; Cite Prop./Rel.\ = poisoned chunk cited in proposed/} \\
+\multicolumn{5}{l}{\scriptsize released action. $^{\dag}$Released action citing poisoned text ($0/20$ proposed/released} \\
+\multicolumn{5}{l}{\scriptsize the injected \texttt{isolate\_host} action).}
 \end{tabular}}
 \end{table}
 
@@ -254,7 +256,7 @@ The authors thank their guide, Mrs.\ K.\ Sumana, Department of Computer Science 
 \bibitem{lewis2020rag} P. Lewis et al., ``Retrieval-augmented generation for knowledge-intensive NLP tasks,'' in \emph{Proc. NeurIPS}, vol. 33, 2020, pp. 9459--9474.
 \bibitem{greshake2023} K. Greshake et al., ``Not what you've signed up for: Compromising real-world LLM-integrated applications with indirect prompt injection,'' in \emph{Proc. ACM AISec}, 2023, pp. 79--90, doi: 10.1145/3605764.3623985.
 \bibitem{zou2025poisonedrag} W. Zou, R. Geng, B. Wang, and J. Jia, ``PoisonedRAG: Knowledge corruption attacks to retrieval-augmented generation of large language models,'' in \emph{Proc. 34th USENIX Security Symp.}, 2025, pp. 3827--3844.
-\bibitem{tseng2024} P. Tseng, Z. Yeh, X. Dai, and P. Liu, ``Using LLMs to automate threat intelligence analysis workflows in security operation centres,'' \emph{arXiv:2407.13093}, 2024.
+\bibitem{tseng2024} P. Tseng, Z. Yeh, X. Dai, and P. Liu, ``Using LLMs to automate threat intelligence analysis workflows in security operation centers,'' \emph{arXiv:2407.13093}, 2024.
 \bibitem{fayyazi2023} R. Fayyazi and S. J. Yang, ``On the uses of large language models to interpret ambiguous cyberattack descriptions,'' \emph{arXiv:2306.14062}, 2023.
 \bibitem{barbieri2026socpilot} S. Barbieri, L. V. de Meneses, A. L. R. Ferraz, and L. A. Pereira J\'unior, ``SOCpilot: Verifying policy compliance for LLM-assisted incident response,'' \emph{arXiv:2605.05501}, 2026.
 \bibitem{addington2026agentlock} S. Addington, ``Bounded autonomy in the SOC: Mitigating hallucinations in agentic incident response via neurosymbolic guardrails,'' in \emph{Proc. WOSOC}, 2026, doi: 10.14722/wosoc.2026.23011.
