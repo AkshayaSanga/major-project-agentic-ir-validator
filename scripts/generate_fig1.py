@@ -76,5 +76,5 @@ ax.plot([96.6, 98.4], [33.2, 33.2], linestyle=":", color="#566573", lw=1.3)
 arrow(98.4, 5.8, 96.6, 5.8, color="#566573", ls=":")
 
 plt.tight_layout()
-plt.savefig("results/fig1_architecture.png", dpi=220, bbox_inches="tight")
+plt.savefig("results/fig1_architecture.png", dpi=300, bbox_inches="tight")
 print("Saved results/fig1_architecture.png")
