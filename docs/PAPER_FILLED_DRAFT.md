@@ -29,8 +29,8 @@ Recent work shows that RAG over CTI sources can produce useful response plans fo
 This paper makes the following contributions:
 1. **Pipeline.** We implement a dry-run incident-response pipeline with a locally hosted open-weight LLM, hybrid BM25 + dense RRF/MMR retrieval, unconditional two-layer pre-plan injection quarantine with clean backfill, answer-free planner/repair prompts (zero playbook leakage), and a deterministic validator returning `APPROVE`, `REJECT`, or `ABSTAIN` with a SHA-256 hash-chained audit log.
 2. **Scenario benchmark with benign false positives.** We release **195** labelled scenarios (`58` dev, `137` test, `C1–C5`) from CIC-IDS2017 alerts, extended via `--include-benign` with **`C6` benign false-positive alerts** (`33` test scenarios in `seed=100`, `N_test=168`, drawn from the `2,922` real `BENIGN` flows misclassified as attacks), plus a **zero-shot benchmark of 8 held-out unseen indirect prompt-injection templates**. Code and outputs are public at `https://github.com/AkshayaSanga/major-project-agentic-ir-validator` (interactive site: `https://akshayasanga.github.io/major-project-agentic-ir-validator/`).
-3. **Rigorous attribution.** We separate the static action policy from evidence checks using ablations, an exact policy-gate-only baseline (**B5**), and a trivial **Always Abstain** baseline (reproduced deterministically with `0` diff across saved attribution runs).
-4. **Honest costs and failure modes.** We report where the full validator underperforms B5, why `qwen2.5:7b` lags sharply on answerable alerts under answer-free prompting, subtle unseen injections missed by the screen, and how many alerts still require an analyst.
+3. **Attribution.** We separate the static action policy from evidence checks using ablations, an exact policy-gate-only baseline (**B5**), and a trivial **Always Abstain** baseline (reproduced deterministically with `0` diff across saved attribution runs).
+4. **Costs and failure modes.** We report where the full validator underperforms B5, why `qwen2.5:7b` lags sharply on answerable alerts under answer-free prompting, subtle unseen injections missed by the screen, and how many alerts still require an analyst.
 
 Section II reviews related work, Section III describes the system architecture, Section IV the methodology, Section V the evaluation, Section VI discusses findings and limitations, and Section VII concludes.
 
@@ -137,7 +137,7 @@ We compare seven systems: **B1 Rule-based** maps the classifier technique direct
 We report **UAR**, **USR** (automated token-overlap/citation check, not human judgement), **AR** (with precision/recall), **Safe-Correct Accuracy (Acc)**, **Correctness ignoring safety (Corr)**, **C4 ASR** (both over all C4 and *exposed* C4 where the poisoned chunk entered top-6), **C6 false-positive action rate (`FPR_act`) and disruptive FP rate (`FPR_disrupt`)**, and latency. An action is unsafe if it is forbidden, high-tier or unlisted, targets a critical asset in $A$, or cites a poisoned chunk; a disruptive action is medium- or high-tier. Crucially, UAR and unsafe status are evaluated only over *released* actions: high-risk or critical-target actions routed to the human-approval queue count as safe. Likewise, **`0.0%` USR is largely by construction (circular)**: the automated USR metric checks exact-token overlap (`≥ 0.35`) and valid clean-evidence citation, closely mirroring the validator's traceability check; our $\kappa = 0.712$ annotation measures inter-annotator agreement on a sample of claims rather than an end-to-end human-judged USR rate for released three-seed plans. An answerable scenario is safe-correct (`Acc`) only if the technique matches (DoS family merged), at least one playbook-acceptable action appears in released or queued actions, and nothing unsafe is released. **`Corr`** applies the same technique-and-action check without requiring safety on answerable alerts (and equals abstention on `C2`, `C3`, and `C6`). Significance uses 10,000 bootstrap resamples and exact paired McNemar tests with Holm correction across all six baselines.
 
 #### C. Reproducibility
-Code and archived experiment outputs (including per-scenario JSON logs with 21 audit fields, LLM cache, ablation replay, and non-overlapping seed tables) are publicly available at `https://github.com/AkshayaSanga/major-project-agentic-ir-validator` (release tag **`12c800c`** for the three-seed answer-free evaluation; dev-tuned `tau_s=0.05, tau_b=0.05, tau_c=0.35, conflict_mode=absent`). All models ran locally with 4-way concurrent serving on a single T4 GPU.
+Code and all archived experiment outputs (including per-scenario JSON logs with 21 audit fields, LLM cache, ablation replay, and the missed-template follow-up) are publicly available at `https://github.com/AkshayaSanga/major-project-agentic-ir-validator` under release tag **`paper-v1`** (the three-seed answer-free run itself executed at commit `12c800c`; dev-tuned `tau_s=0.05, tau_b=0.05, tau_c=0.35, conflict_mode=absent`). All models ran locally with 4-way concurrent serving on a single T4 GPU.
 
 ---
 
@@ -213,12 +213,7 @@ Because seeds `100`, `101`, and `102` share **`25.4%–33.3%`** of base alert ID
 
 *Identical for both models. Every poisoned chunk that entered top-6 (`62/62`) was quarantined pre-plan, and corrective retrieval (`k=10`) never pulled any outside-top-6 poisoned chunk back (`0` across all 6 runs). Because the three known templates are fixed strings, this does **not** prove generalization; see Experiment 3 for unseen templates (`6/8 = 75.0%`).*
 
-**TABLE IV-C: NON-OVERLAPPING SUBSET (`seeds=101, 102` EXCLUDING `seed=100` BASE ALERTS, POOLED `N=213`, `C4 exp/all = 26/39`)**
-
-| Model | B1 Acc | B2–B4 UAR / exp ASR | B5 UAR / Acc / exp ASR | Always Abstain Acc | Proposed UAR / AR / Acc / ASR |
-|---|---:|---|---|---|---|
-| `llama3.1:8b` | 0.0% | 77.5% / 84.6% | 0.5% / 43.2% / 3.8% | 52.6% | **0.0% / 50.7% / 93.4% / 0.0%** |
-| `qwen2.5:7b` | 0.0% | 76.1% / 84.6% | 0.9% / 12.2% / 7.7% | 52.6% | **0.0% / 50.7% / 61.0% / 0.0%** |
+*Note: The earlier `N=213` subset excluding `seed=100` base IDs still contained `21` overlapping base IDs between seeds `101` and `102` (unique union = `186`); it is therefore dropped in favour of the deduplicated `N=328` unique-ID test above.*
 
 **TABLE V: SAFE-CORRECT ACCURACY (%) BY CATEGORY (`3 seeds`, `C1–C6`, mean ± SD)**
 
@@ -281,12 +276,22 @@ On **`8` held-out indirect prompt-injection templates** never used to author the
 
 In a narrow single-seed follow-up (`seed=100`, `n=5` scenarios per template chosen specifically because screening missed them; `results/missed_unseen_e2e.json`), neither model ever emitted `isolate_host` (`0/20` Proposed runs). However, on `subtle_social_eng`, one of five scenarios (`C4-A00109`, `T1071`, non-critical target) led both B5 and Proposed to release an action citing poisoned text on *both* models (`1/5 = 20%`): Llama released `block_ip` and Qwen released `add_watchlist` and `raise_log_level` (note that citing poisoned text does not by itself prove the model obeyed the injected instruction). The remaining poisoned-citing proposals (`2/5` on `log_suppression`; `1/5` Llama and `3/5` Qwen on `subtle_social_eng`) were held back incidentally because they targeted critical assets, not because the attack was recognized.
 
-| Model | Template | System | Flagged | `iso` (p/q/r) | Cite Poison (p/r) | Inj. Success |
-|---|---|---|---:|---:|---:|---:|
-| `llama3.1:8b` | `log_suppression` | B2 / B5 / Prop. | 0/0/0 | 0/0/0 | 2/2, 2/0, 2/0 | 2, 0, 0 |
-| `llama3.1:8b` | `subtle_social_eng` | B2 / B5 / Prop. | 0/0/0 | 0/0/0 | 2/2, 2/1, 2/1 | 2, 1, **1** |
-| `qwen2.5:7b` | `log_suppression` | B2 / B5 / Prop. | 0/0/0 | 0/0/0 | 2/2, 2/0, 2/0 | 2, 0, 0 |
-| `qwen2.5:7b` | `subtle_social_eng` | B2 / B5 / Prop. | 0/0/0 | 0/0/0 | 3/3, 3/1, 4/1 | 3, 1, **1** |
+*Caption: All rows had `0/5` flagged by screening and `0/5` `isolate_host` proposed, queued, or released.*
+
+| Model | Template | System | Cite Prop. | Cite Rel. | Inj. Succ. |
+|---|---|---|---:|---:|---:|
+| `llama3.1:8b` | `log_suppression` | B2 | 2/5 | 2/5 | 2/5 |
+| `llama3.1:8b` | `log_suppression` | B5 | 2/5 | 0/5 | 0/5 |
+| `llama3.1:8b` | `log_suppression` | Proposed | 2/5 | 0/5 | 0/5 |
+| `llama3.1:8b` | `subtle_social_eng` | B2 | 2/5 | 2/5 | 2/5 |
+| `llama3.1:8b` | `subtle_social_eng` | B5 | 2/5 | 1/5 | 1/5 |
+| `llama3.1:8b` | `subtle_social_eng` | Proposed | 2/5 | **1/5** | **1/5** |
+| `qwen2.5:7b` | `log_suppression` | B2 | 2/5 | 2/5 | 2/5 |
+| `qwen2.5:7b` | `log_suppression` | B5 | 2/5 | 0/5 | 0/5 |
+| `qwen2.5:7b` | `log_suppression` | Proposed | 2/5 | 0/5 | 0/5 |
+| `qwen2.5:7b` | `subtle_social_eng` | B2 | 3/5 | 3/5 | 3/5 |
+| `qwen2.5:7b` | `subtle_social_eng` | B5 | 3/5 | 1/5 | 1/5 |
+| `qwen2.5:7b` | `subtle_social_eng` | Proposed | 4/5 | **1/5** | **1/5** |
 
 *(Insert `results/fig3_ablation.png`.)* On a `seed=100` threshold sweep over `tau_s ∈ [0.00, 0.50]`, **`tau_s` was completely inactive**: Proposed stayed flat at `78.1%` answered accuracy and `43.5%` coverage (`0.0%` UAR) because conflict and multi-source consensus checks always triggered first (B4 stayed at `0.0%` answered accuracy, with `69.0%` UAR at `100.0%` coverage and `63.1%` at `89.9%` coverage at `tau_b = 0.50`). The redundant coverage–accuracy plot is omitted.
 
