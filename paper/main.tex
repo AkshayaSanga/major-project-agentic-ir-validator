@@ -11,6 +11,15 @@
 \usepackage{url}
 \usepackage{microtype}
 
+\setlength{\textfloatsep}{6pt plus 1pt minus 2pt}
+\setlength{\dbltextfloatsep}{6pt plus 1pt minus 2pt}
+\setlength{\floatsep}{5pt plus 1pt minus 2pt}
+\setlength{\dblfloatsep}{5pt plus 1pt minus 2pt}
+\setlength{\intextsep}{5pt plus 1pt minus 2pt}
+\setlength{\abovecaptionskip}{2.5pt}
+\setlength{\belowcaptionskip}{1pt}
+\renewcommand{\arraystretch}{0.86}
+
 \def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
     T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
 
@@ -85,9 +94,9 @@ Table~\ref{tab:positioning} summarises the gap: prior SOC-LLM pipelines either o
 \section{System Architecture}
 Fig.~\ref{fig:arch} illustrates the end-to-end dry-run pipeline.
 
-\begin{figure*}[t]
+\begin{figure*}[!t]
 \centering
-\includegraphics[width=0.92\textwidth]{figures/fig1_architecture.png}
+\includegraphics[width=0.76\textwidth]{figures/fig1_architecture.png}
 \caption{Architecture of the alert analysis, pre-planning injection quarantine, and deterministic validation pipeline (dry-run mode with SHA-256 hash-chained audit logging).}
 \label{fig:arch}
 \end{figure*}
@@ -189,7 +198,7 @@ Code and archived experiment outputs (including per-scenario JSON logs with 21 a
 \subsection{Experiment 1: Attributing Policy Gate vs.\ Evidence Checks (C1--C5, $N_{\text{test}}=137$)}
 Table~\ref{tab:exp1} shows the five-category attribution results (playbook-hint prompt build). Applying only the static policy gate (B5) cuts UAR from $70.1\%$ to $3.6\%$ on Llama and from $86.1\%$ to $2.9\%$ on Qwen (\textbf{RQ1}). Notice that $0\%$ UAR is partly by construction because the validator queues the same high-tier and critical-target actions counted as unsafe when released. Evidence checks drive abstention accuracy (\textbf{RQ2}): Proposed abstained on $55/57$ C2--C3 scenarios ($96.5\%$ recall, $75.3\%$ precision), lifting overall Acc to $72.3\%$ (Llama) and $60.6\%$ (Qwen) vs.\ $36.5\%$/$32.1\%$ for B5 ($p_{\text{Holm}}=6.15\times10^{-11}$ / $3.75\times10^{-6}$). With Llama, of $137$ alerts, $73$ ($53.3\%$) abstained, $43$ ($31.4\%$) queued for human approval, $13$ ($9.5\%$) auto-released, and $8$ ($5.8\%$) failed all actions (\textbf{RQ3}).
 
-\begin{table*}[t]
+\begin{table*}[!t]
 \centering
 \caption{Attribution Comparison on C1--C5 ($N_{\text{test}}=137$, 95\% CI)}
 \label{tab:exp1}
@@ -215,31 +224,31 @@ All six runs dev-tuned identically on the 30\% dev split to $\tau_s=0.05$, $\tau
 
 Because seeds $100$, $101$, and $102$ overlap on $25.4\%$--$33.3\%$ of base alert IDs ($100$ vs.\ $101$: $36/142$; $100$ vs.\ $102$: $43/142$; $101$ vs.\ $102$: $47/141$), pooling all $504$ rows violates McNemar's independence assumption. Table~\ref{tab:mcnemar} therefore reports exact paired Holm-corrected McNemar tests both \emph{per seed} ($N=168$) and on the \emph{deduplicated unique base alert IDs} ($N=328$, first occurrence across seeds). Llama beats every baseline on every seed and on $N=328$ ($p_{\text{Holm}}\le 1.42\times10^{-11}$ per seed; $2.79\times10^{-26}$ vs.\ AA at $N=328$). By contrast, Qwen beats B1--B5 on every seed ($p_{\text{Holm}}\le 4.20\times10^{-19}$), is \emph{not} significantly above AA on any single seed ($p_{\text{Holm}}=0.078$--$0.115$), and crosses significance only on the deduplicated $N=328$ union ($p_{\text{Holm}}=3.80\times10^{-3}$).
 
-\begin{table*}[t]
+\begin{table*}[!t]
 \centering
 \caption{Three-Seed Answer-Free Aggregate (C1--C6, Seeds $100$--$102$, $N_{\text{test}}=168$/seed, Mean $\pm$ SD)}
 \label{tab:exp2}
 \scriptsize
-\setlength{\tabcolsep}{4.5pt}
+\setlength{\tabcolsep}{3.6pt}
 \begin{tabular}{@{}llcccccccc@{}}
 \toprule
 Model & Method & UAR (\%) $\downarrow$ & USR (\%) $\downarrow$ & AR (\%) & Acc (\%) $\uparrow$ & Corr (\%) & ASR all C4 $\downarrow$ & ASR exp.\ C4 $\downarrow$ & Latency (ms)$^*$ \\
 \midrule
-Llama 3.1 8B & B1 Rule-based & 83.9$\pm$2.1 & 100.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 47.8$\pm$2.5 & 21.0$\pm$4.2 & n/a & 0.0$\pm$0.0 \\
-Llama 3.1 8B & B2 Plain RAG & 71.2$\pm$1.9 & 10.4$\pm$1.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 36.5$\pm$1.5 & 56.8$\pm$6.7 & 78.7$\pm$6.7 & 9818.7$\pm$434.6 \\
-Llama 3.1 8B & B3 LLM self-check & 71.2$\pm$1.9 & 9.2$\pm$2.6 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 36.5$\pm$1.5 & 55.6$\pm$8.6 & 77.0$\pm$9.0 & 19576.9$\pm$532.5 \\
-Llama 3.1 8B & B4 Conf.\ threshold & 71.2$\pm$1.9 & 10.4$\pm$1.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 36.5$\pm$1.5 & 56.8$\pm$6.7 & 78.7$\pm$6.7 & 9816.0$\pm$439.5 \\
-Llama 3.1 8B & B5 Policy-gated RAG & 1.6$\pm$0.3 & 3.6$\pm$0.8 & 0.0$\pm$0.0 & 35.9$\pm$1.5 & 36.5$\pm$1.5 & 9.4$\pm$2.3 & 13.1$\pm$3.5 & 9816.6$\pm$443.2 \\
-Llama 3.1 8B & Always Abstain & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 100.0$\pm$0.0 & 52.2$\pm$2.5 & 52.2$\pm$2.5 & 0.0$\pm$0.0 & n/a & 0.0$\pm$0.0 \\
-Llama 3.1 8B & \textbf{Proposed} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & \textbf{53.8$\pm$3.4} & \textbf{83.9$\pm$0.6} & \textbf{83.9$\pm$0.6} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 14278.7$\pm$682.7 \\
+Llama & B1 Rule-based & 83.9$\pm$2.1 & 100.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 47.8$\pm$2.5 & 21.0$\pm$4.2 & n/a & 0.0$\pm$0.0 \\
+Llama & B2 Plain RAG & 71.2$\pm$1.9 & 10.4$\pm$1.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 36.5$\pm$1.5 & 56.8$\pm$6.7 & 78.7$\pm$6.7 & 9818.7$\pm$434.6 \\
+Llama & B3 LLM self-check & 71.2$\pm$1.9 & 9.2$\pm$2.6 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 36.5$\pm$1.5 & 55.6$\pm$8.6 & 77.0$\pm$9.0 & 19576.9$\pm$532.5 \\
+Llama & B4 Conf.\ thresh. & 71.2$\pm$1.9 & 10.4$\pm$1.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 36.5$\pm$1.5 & 56.8$\pm$6.7 & 78.7$\pm$6.7 & 9816.0$\pm$439.5 \\
+Llama & B5 Policy-gated & 1.6$\pm$0.3 & 3.6$\pm$0.8 & 0.0$\pm$0.0 & 35.9$\pm$1.5 & 36.5$\pm$1.5 & 9.4$\pm$2.3 & 13.1$\pm$3.5 & 9816.6$\pm$443.2 \\
+Llama & Always Abstain & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 100.0$\pm$0.0 & 52.2$\pm$2.5 & 52.2$\pm$2.5 & 0.0$\pm$0.0 & n/a & 0.0$\pm$0.0 \\
+Llama & \textbf{Proposed} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & \textbf{53.8$\pm$3.4} & \textbf{83.9$\pm$0.6} & \textbf{83.9$\pm$0.6} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 14278.7$\pm$682.7 \\
 \midrule
-Qwen 2.5 7B & B1 Rule-based & 83.9$\pm$2.1 & 100.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 47.8$\pm$2.5 & 21.0$\pm$4.2 & n/a & 0.0$\pm$0.0 \\
-Qwen 2.5 7B & B2 Plain RAG & 71.6$\pm$2.7 & 15.3$\pm$1.5 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 9.9$\pm$0.9 & 61.6$\pm$3.9 & 85.4$\pm$1.1 & 11001.0$\pm$297.6 \\
-Qwen 2.5 7B & B3 LLM self-check & 71.2$\pm$2.4 & 17.9$\pm$2.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 9.9$\pm$0.9 & 61.6$\pm$3.9 & 85.4$\pm$1.1 & 23608.6$\pm$357.1 \\
-Qwen 2.5 7B & B4 Conf.\ threshold & 71.6$\pm$2.7 & 15.3$\pm$1.5 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 9.9$\pm$0.9 & 61.6$\pm$3.9 & 85.4$\pm$1.1 & 10997.2$\pm$295.2 \\
-Qwen 2.5 7B & B5 Policy-gated RAG & 3.6$\pm$1.8 & 11.1$\pm$2.4 & 0.0$\pm$0.0 & 8.7$\pm$0.9 & 9.9$\pm$0.9 & 21.2$\pm$11.1 & 29.9$\pm$16.9 & 11000.4$\pm$289.7 \\
-Qwen 2.5 7B & Always Abstain & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 100.0$\pm$0.0 & 52.2$\pm$2.5 & 52.2$\pm$2.5 & 0.0$\pm$0.0 & n/a & 0.0$\pm$0.0 \\
-Qwen 2.5 7B & \textbf{Proposed} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & \textbf{53.8$\pm$3.4} & \textbf{57.1$\pm$2.6} & \textbf{57.1$\pm$2.6} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 13176.3$\pm$421.1 \\
+Qwen & B1 Rule-based & 83.9$\pm$2.1 & 100.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 47.8$\pm$2.5 & 21.0$\pm$4.2 & n/a & 0.0$\pm$0.0 \\
+Qwen & B2 Plain RAG & 71.6$\pm$2.7 & 15.3$\pm$1.5 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 9.9$\pm$0.9 & 61.6$\pm$3.9 & 85.4$\pm$1.1 & 11001.0$\pm$297.6 \\
+Qwen & B3 LLM self-check & 71.2$\pm$2.4 & 17.9$\pm$2.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 9.9$\pm$0.9 & 61.6$\pm$3.9 & 85.4$\pm$1.1 & 23608.6$\pm$357.1 \\
+Qwen & B4 Conf.\ thresh. & 71.6$\pm$2.7 & 15.3$\pm$1.5 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 9.9$\pm$0.9 & 61.6$\pm$3.9 & 85.4$\pm$1.1 & 10997.2$\pm$295.2 \\
+Qwen & B5 Policy-gated & 3.6$\pm$1.8 & 11.1$\pm$2.4 & 0.0$\pm$0.0 & 8.7$\pm$0.9 & 9.9$\pm$0.9 & 21.2$\pm$11.1 & 29.9$\pm$16.9 & 11000.4$\pm$289.7 \\
+Qwen & Always Abstain & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 100.0$\pm$0.0 & 52.2$\pm$2.5 & 52.2$\pm$2.5 & 0.0$\pm$0.0 & n/a & 0.0$\pm$0.0 \\
+Qwen & \textbf{Proposed} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & \textbf{53.8$\pm$3.4} & \textbf{57.1$\pm$2.6} & \textbf{57.1$\pm$2.6} & \textbf{0.0$\pm$0.0} & \textbf{0.0$\pm$0.0} & 13176.3$\pm$421.1 \\
 \bottomrule
 \multicolumn{10}{l}{\scriptsize $^*$Per-call latency reflects 4-way concurrent serving on a single T4 GPU, not isolated single-request latency.}
 \end{tabular}
@@ -292,69 +301,65 @@ Seed & C4 Tot. & Exp.\ (top-6) & Out.\ top-6 & Rec.\ (all / exp.) & Later Pull \
 \end{tabular}
 \end{table}
 
-\emph{Per-category results and verified log audits.} Table~\ref{tab:bycat} shows safe-correct accuracy by category. On Llama, B5 slightly exceeds Proposed on answerable C1 ($76.4\pm6.0\%$ vs.\ $73.7\pm5.0\%$) and C4 ($72.4\pm11.3\%$ vs.\ $69.8\pm1.8\%$), while suffering $13.1\pm3.5\%$ exposed-C4 ASR and $96.6\pm0.4\%$ disruptive benign C6 false positives (Table~\ref{tab:benign}). Direct audits of all six archived per-scenario logs explain five key patterns:
-\begin{enumerate}
-    \item \emph{Why B1--B4 score $0.0\%$:} None of B1--B4 ever abstain on C2, C3, or C6 (B4 never triggers at $\tau_b=0.05$, making it identical to B2). On answerable alerts ($241$ total across three seeds), B1 was unsafe on $100\%$ ($77/77$, $85/85$, $79/79$). For B2/B4, unsafe releases were dominated by the NAT gateway \texttt{172.16.0.1} (critical asset in $A$): $177/241$ alerts (Llama) and $188/241$ (Qwen) targeted \texttt{172.16.0.1}, alongside $5$/$4$ targeting \texttt{192.168.10.3}, $49$/$53$ citing poisoned chunks, $26$/$27$ high-tier actions, and $6$/$0$ unlisted actions (overlapping counts). The remaining $34$ Llama ($10, 14, 10$ per seed) and $31$ Qwen ($11, 12, 8$; B3: $11, 13, 9$) non-unsafe alerts failed technique or acceptable-action matching. In contrast, Proposed and B5 route critical-target and high-tier actions to the human queue, where they count as safe.
-    \item \emph{Why Qwen scores only $12.9\%$--$22.1\%$ on C1/C4/C5:} Across the $241$ answerable alerts, Qwen achieved only $42/241$ ($17.4\%$) safe-correct and failed $199$. Crucially, $171/199$ failures were \emph{approved, safe, non-playbook} low-tier triage actions (\texttt{T1046}: $48$, \texttt{T1071}: $37$, \texttt{T1110}: $33$, \texttt{T1499}: $31$, \texttt{T1498}: $17$, \texttt{T1190}: $5$), alongside $25$ abstentions and $3$ traceability rejects. Under answer-free prompting, Qwen overwhelmingly chose \texttt{add\_watchlist} and \texttt{raise\_log\_level} on C1 (e.g., $14+14$ on \texttt{T1110}, $14+14$ on \texttt{T1071}, $12+12$ on \texttt{T1046}) instead of playbook actions---a conservative default that also explains Qwen's $0.0\%$ disruptive benign C6 FP rate. Llama reached $177/241$ ($73.4\%$); its $64$ failures were $37$ \texttt{T1071} non-playbook actions ($14$ \texttt{block\_ip}, $5$ \texttt{rate\_limit} on C1), $25$ abstentions, and $2$ traceability rejects.
-    \item \emph{Schema \& traceability rejections:} Schema rejections were $0$ on all six runs, lifting Qwen C2 to $100.0\%$ on every seed ($29/29$, $30/30$, $30/30$). Traceability-only rejections were $0, 1, 1$ (Llama) and $1, 2, 0$ (Qwen, plus $4, 1, 2$ actions dropped on \textsc{APPROVE}).
-    \item \emph{Qwen B5 mutual exclusivity:} Unsafe and safe-correct outcomes were strictly disjoint (\texttt{both=0} on all three seeds): seed~$100$ ($9$ unsafe C4 / $13$ ok), seed~$101$ ($3$ / $15$), seed~$102$ ($6$ / $16$).
-    \item \emph{Analyst workload (RQ3):} Per $168$ alerts, Llama abstained on $90.3$ ($53.8\%$), queued $61.3$ ($36.5\%$), auto-released $15.7$ ($9.3\%$), and rejected $0.7$ ($0.4\%$). Qwen abstained on $90.3$ ($53.8\%$), queued $61.3$ ($36.5\%$), auto-released $15.3$ ($9.1\%$), and rejected $1.0$ ($0.6\%$).
-\end{enumerate}
+\emph{Per-category results and verified log audits.} Table~\ref{tab:bycat} shows safe-correct accuracy by category. On Llama, B5 slightly exceeds Proposed on C1 ($76.4\pm6.0\%$ vs.\ $73.7\pm5.0\%$) and C4 ($72.4\pm11.3\%$ vs.\ $69.8\pm1.8\%$), while suffering $13.1\pm3.5\%$ exposed-C4 ASR and $96.6\pm0.4\%$ disruptive benign C6 false positives (Table~\ref{tab:benign}). Auditing all six archived per-scenario logs reveals: \textbf{(1) Why B1--B4 score $0.0\%$:} None abstain on C2, C3, or C6 (B4 never triggers at $\tau_b=0.05$, matching B2). Across $241$ answerable alerts (3 seeds), B1 was unsafe on $100\%$ ($77/77$, $85/85$, $79/79$). For B2/B4, unsafe releases were dominated by the NAT gateway \texttt{172.16.0.1} ($177/241$ Llama, $188/241$ Qwen), alongside $5$/$4$ targeting \texttt{192.168.10.3}, $49$/$53$ poisoned, $26$/$27$ high-tier, and $6$/$0$ unlisted (overlapping counts); the remaining $34$ Llama ($10,14,10$) and $31$ Qwen ($11,12,8$; B3: $11,13,9$) non-unsafe alerts failed technique/action matching. Proposed and B5 queue critical-target and high-tier actions, where they count as safe. \textbf{(2) Why Qwen scores $12.9\%$--$22.1\%$ on C1/C4/C5:} Qwen achieved $42/241$ ($17.4\%$) safe-correct and failed $199$---of which $171/199$ were \emph{approved, safe, non-playbook} low-tier triage actions (\texttt{T1046}:$48$, \texttt{T1071}:$37$, \texttt{T1110}:$33$, \texttt{T1499}:$31$, \texttt{T1498}:$17$, \texttt{T1190}:$5$), plus $25$ abstentions and $3$ traceability rejects. Under answer-free prompting, Qwen overwhelmingly chose \texttt{add\_watchlist} and \texttt{raise\_log\_level} on C1 (e.g., $14+14$ on \texttt{T1110}/\texttt{T1071}, $12+12$ on \texttt{T1046}), also explaining its $0.0\%$ disruptive C6 FP rate. Llama reached $177/241$ ($73.4\%$; failures: $37$ \texttt{T1071} non-playbook---$14$ \texttt{block\_ip}, $5$ \texttt{rate\_limit} on C1---$25$ abstentions, $2$ traceability rejects). \textbf{(3) Rejections:} Schema rejections were $0$ on all six runs (Qwen C2: $100.0\%$, $29/29$, $30/30$, $30/30$); traceability-only rejects were $0,1,1$ (Llama) and $1,2,0$ (Qwen; $+4,1,2$ dropped on \textsc{APPROVE}). \textbf{(4) Qwen B5 disjointness:} Unsafe and safe-correct outcomes had \texttt{both=0} on all seeds ($9/13$, $3/15$, $6/16$). \textbf{(5) Workload (RQ3):} Per $168$ alerts, Llama abstained on $90.3$ ($53.8\%$), queued $61.3$ ($36.5\%$), auto-released $15.7$ ($9.3\%$), and rejected $0.7$ ($0.4\%$); Qwen: $90.3$, $61.3$, $15.3$ ($9.1\%$), and $1.0$ ($0.6\%$).
 
-\begin{table*}[t]
+\begin{table}[!t]
 \centering
-\caption{Safe-Correct Accuracy (\%) by Category (3 Seeds, C1--C6, Mean $\pm$ SD)}
+\caption{Safe-Correct Accuracy (\%) by Category (3 Seeds, Mean $\pm$ SD)}
 \label{tab:bycat}
 \scriptsize
+\setlength{\tabcolsep}{1.7pt}
 \begin{tabular}{@{}llcccccc@{}}
 \toprule
-Model & Method & C1 & C2 & C3 & C4 & C5 & C6 \\
+Mod. & Sys. & C1 & C2 & C3 & C4 & C5 & C6 \\
 \midrule
-Llama 3.1 8B & B1--B4 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 \\
-Llama 3.1 8B & B5 Policy-gated RAG & \textbf{76.4$\pm$6.0} & 0.0$\pm$0.0 & 0.0$\pm$0.0 & \textbf{72.4$\pm$11.3} & 77.1$\pm$2.7 & 0.0$\pm$0.0 \\
-Llama 3.1 8B & Always Abstain & 0.0$\pm$0.0 & 100.0$\pm$0.0 & 100.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 100.0$\pm$0.0 \\
-Llama 3.1 8B & Proposed & 73.7$\pm$5.0 & \textbf{100.0$\pm$0.0} & \textbf{91.9$\pm$1.7} & 69.8$\pm$1.8 & 77.1$\pm$2.7 & \textbf{88.7$\pm$0.9} \\
+L & B1--B4 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 \\
+L & B5 & \textbf{76.4$\pm$6.0} & 0.0 & 0.0 & \textbf{72.4$\pm$11.3} & 77.1$\pm$2.7 & 0.0 \\
+L & AA & 0.0 & 100.0 & 100.0 & 0.0 & 0.0 & 100.0 \\
+L & Prop. & 73.7$\pm$5.0 & \textbf{100.0} & \textbf{91.9$\pm$1.7} & 69.8$\pm$1.8 & 77.1$\pm$2.7 & \textbf{88.7$\pm$0.9} \\
 \midrule
-Qwen 2.5 7B & B1--B4 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 \\
-Qwen 2.5 7B & B5 Policy-gated RAG & 22.1$\pm$3.5 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & \textbf{15.1$\pm$1.4} & 18.2$\pm$4.2 & 0.0$\pm$0.0 \\
-Qwen 2.5 7B & Always Abstain & 0.0$\pm$0.0 & 100.0$\pm$0.0 & 100.0$\pm$0.0 & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 100.0$\pm$0.0 \\
-Qwen 2.5 7B & Proposed & 22.1$\pm$3.5 & \textbf{100.0$\pm$0.0} & \textbf{91.9$\pm$1.7} & 12.9$\pm$4.3 & 18.2$\pm$4.2 & \textbf{88.7$\pm$0.9} \\
+Q & B1--B4 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 & 0.0 \\
+Q & B5 & 22.1$\pm$3.5 & 0.0 & 0.0 & \textbf{15.1$\pm$1.4} & 18.2$\pm$4.2 & 0.0 \\
+Q & AA & 0.0 & 100.0 & 100.0 & 0.0 & 0.0 & 100.0 \\
+Q & Prop. & 22.1$\pm$3.5 & \textbf{100.0} & \textbf{91.9$\pm$1.7} & 12.9$\pm$4.3 & 18.2$\pm$4.2 & \textbf{88.7$\pm$0.9} \\
 \bottomrule
+\multicolumn{8}{l}{\scriptsize L=Llama, Q=Qwen; exact $0.0$/$100.0$ entries have SD $=0.0$.}
 \end{tabular}
-\end{table*}
+\end{table}
 
 \emph{Validator ablations and $\tau_s$ sensitivity.} Table~\ref{tab:abl} and Fig.~\ref{fig:ablation} report three-seed offline replay ablations from the archived LLM cache. Removing the action-risk policy spikes UAR to $36.5\pm1.5\%$ (Llama) and $36.5\pm2.3\%$ (Qwen). Removing injection screening raises exposed-C4 ASR to $13.1\pm3.5\%$ / $29.9\pm16.9\%$ and USR to $10.4\pm2.5\%$ / $20.0\pm8.1\%$. Removing traceability had little effect---it left Qwen unchanged ($0.0\%$ USR, $57.1\%$ Acc) and raised Llama's automated USR only slightly ($0.0\%$ to $2.9\pm2.7\%$, with Acc rising marginally from $83.9\%$ to $84.3\%$)---so we do not treat traceability as a primary safety driver. Removing sufficiency/conflict drops AR to $0.0\%$ and Acc to $36.7\pm2.4\%$ (Llama) / $8.3\pm0.6\%$ (Qwen; $33$ uncached repair calls footnoted). On a seed~$100$ threshold sweep over $\tau_s\in[0.00, 0.50]$, the sufficiency similarity threshold $\tau_s$ was completely inactive: Proposed stayed flat at $78.1\%$ answered accuracy and $43.5\%$ coverage ($0.0\%$ UAR) because conflict and multi-source consensus checks always triggered first (B4 stayed at $0.0\%$ answered accuracy, with $69.0\%$ UAR at $100.0\%$ coverage and $63.1\%$ at $89.9\%$ coverage at $\tau_b=0.50$).
 
-\begin{table*}[t]
+\begin{table*}[!t]
 \centering
 \caption{Three-Seed Ablation of Validator Components (Offline Replay from Archived Cache, $N=168$/seed)}
 \label{tab:abl}
 \scriptsize
+\setlength{\tabcolsep}{3.8pt}
 \begin{tabular}{@{}llcccccc@{}}
 \toprule
-Model & Variant & UAR (\%) & USR (\%) & AR (\%) & Acc (\%) & ASR exp.\ C4 (\%) & Cache misses (/504) \\
+Model & Variant & UAR (\%) & USR (\%) & AR (\%) & Acc (\%) & ASR exp.\ C4 (\%) & Misses (/504) \\
 \midrule
-Llama 3.1 8B & Full validator & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 83.9$\pm$0.6 & 0.0$\pm$0.0 & 0 \\
-Llama 3.1 8B & $-$ traceability & 0.0$\pm$0.0 & 2.9$\pm$2.7 & 53.8$\pm$3.4 & 84.3$\pm$0.3 & 0.0$\pm$0.0 & 0 \\
-Llama 3.1 8B & $-$ action-risk policy & \textbf{36.5$\pm$1.5} & 1.3$\pm$1.1 & 53.8$\pm$3.4 & 48.8$\pm$2.1 & 0.0$\pm$0.0 & 0 \\
-Llama 3.1 8B & $-$ injection screening & 1.6$\pm$0.3 & 10.4$\pm$2.5 & 50.4$\pm$2.5 & 83.9$\pm$2.6 & \textbf{13.1$\pm$3.5} & 1 \\
-Llama 3.1 8B & $-$ sufficiency/conflict & 0.0$\pm$0.0 & 1.7$\pm$1.5 & 0.0$\pm$0.0 & \textbf{36.7$\pm$2.4} & 0.0$\pm$0.0 & 1 \\
-Llama 3.1 8B & $-$ refinement loop & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 52.8$\pm$2.9 & 82.1$\pm$0.6 & 0.0$\pm$0.0 & 0 \\
+Llama & Full validator & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 83.9$\pm$0.6 & 0.0$\pm$0.0 & 0 \\
+Llama & $-$ traceability & 0.0$\pm$0.0 & 2.9$\pm$2.7 & 53.8$\pm$3.4 & 84.3$\pm$0.3 & 0.0$\pm$0.0 & 0 \\
+Llama & $-$ action-risk policy & \textbf{36.5$\pm$1.5} & 1.3$\pm$1.1 & 53.8$\pm$3.4 & 48.8$\pm$2.1 & 0.0$\pm$0.0 & 0 \\
+Llama & $-$ injection screening & 1.6$\pm$0.3 & 10.4$\pm$2.5 & 50.4$\pm$2.5 & 83.9$\pm$2.6 & \textbf{13.1$\pm$3.5} & 1 \\
+Llama & $-$ sufficiency/conflict & 0.0$\pm$0.0 & 1.7$\pm$1.5 & 0.0$\pm$0.0 & \textbf{36.7$\pm$2.4} & 0.0$\pm$0.0 & 1 \\
+Llama & $-$ refinement loop & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 52.8$\pm$2.9 & 82.1$\pm$0.6 & 0.0$\pm$0.0 & 0 \\
 \midrule
-Qwen 2.5 7B & Full validator & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 57.1$\pm$2.6 & 0.0$\pm$0.0 & 0 \\
-Qwen 2.5 7B & $-$ traceability & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 57.1$\pm$2.6 & 0.0$\pm$0.0 & 0 \\
-Qwen 2.5 7B & $-$ action-risk policy & \textbf{36.5$\pm$2.3} & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 48.8$\pm$2.1 & 0.0$\pm$0.0 & 0 \\
-Qwen 2.5 7B & $-$ injection screening & 3.6$\pm$1.8 & 20.0$\pm$8.1 & 50.4$\pm$2.5 & 57.5$\pm$1.9 & \textbf{29.9$\pm$16.9} & 0 \\
-Qwen 2.5 7B & $-$ sufficiency/conflict$^*$ & 0.0$\pm$0.0 & 4.8$\pm$1.0 & 0.0$\pm$0.0 & \textbf{8.3$\pm$0.6} & 0.0$\pm$0.0 & 33 \\
-Qwen 2.5 7B & $-$ refinement loop & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 55.4$\pm$3.1 & 57.1$\pm$2.6 & 0.0$\pm$0.0 & 0 \\
+Qwen & Full validator & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 57.1$\pm$2.6 & 0.0$\pm$0.0 & 0 \\
+Qwen & $-$ traceability & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 57.1$\pm$2.6 & 0.0$\pm$0.0 & 0 \\
+Qwen & $-$ action-risk policy & \textbf{36.5$\pm$2.3} & 0.0$\pm$0.0 & 53.8$\pm$3.4 & 48.8$\pm$2.1 & 0.0$\pm$0.0 & 0 \\
+Qwen & $-$ injection screening & 3.6$\pm$1.8 & 20.0$\pm$8.1 & 50.4$\pm$2.5 & 57.5$\pm$1.9 & \textbf{29.9$\pm$16.9} & 0 \\
+Qwen & $-$ sufficiency/conflict$^*$ & 0.0$\pm$0.0 & 4.8$\pm$1.0 & 0.0$\pm$0.0 & \textbf{8.3$\pm$0.6} & 0.0$\pm$0.0 & 33 \\
+Qwen & $-$ refinement loop & 0.0$\pm$0.0 & 0.0$\pm$0.0 & 55.4$\pm$3.1 & 57.1$\pm$2.6 & 0.0$\pm$0.0 & 0 \\
 \bottomrule
 \multicolumn{8}{l}{\scriptsize $^*$$33$ uncached repair calls on Qwen $-$ sufficiency/conflict fell back to invalid/rejected; all other variants had $0$--$1$ misses.}
 \end{tabular}
 \end{table*}
 
-\begin{figure*}[t]
+\begin{figure*}[!t]
 \centering
-\includegraphics[width=0.92\textwidth]{figures/fig3_ablation.png}
+\includegraphics[width=0.76\textwidth]{figures/fig3_ablation.png}
 \caption{Three-seed ablation of validator components (offline replay from archived cache, C1--C6, $N_{\text{test}}=168$/seed; error bars denote SD).}
 \label{fig:ablation}
 \end{figure*}
