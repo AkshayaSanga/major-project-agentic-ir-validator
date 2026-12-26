@@ -13,3 +13,4 @@ env/
 Thumbs.db
 data/cisa/*_files/
 annotation/_KEY_do_not_share.csv
+annotation_v2/_KEY_do_not_share.csv

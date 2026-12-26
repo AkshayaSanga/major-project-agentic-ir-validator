@@ -7,7 +7,9 @@ Outputs:
 
 Usage:
   python scripts/make_html_annotator.py
+  python scripts/make_html_annotator.py --ann-dir annotation_v2 --target 100 --version v2
 """
+import argparse
 import csv
 import json
 from pathlib import Path
@@ -237,34 +239,29 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   </header>
 
   <div class="tabs">
-    <button class="tab active" id="tab-sc" onclick="switchTab('sc')">1. Scenarios (<span id="tc-sc">0</span>/<span id="tt-sc">50</span>)</button>
-    <button class="tab" id="tab-usr" onclick="switchTab('usr')">2. USR Claims (<span id="tc-usr">0</span>/<span id="tt-usr">50</span>)</button>
+    <button class="tab active" id="tab-sc" onclick="switchTab('sc')">1. Scenarios (<span id="tc-sc">0</span>/<span id="tt-sc">__TARGET__</span>)</button>
+    <button class="tab" id="tab-usr" onclick="switchTab('usr')">2. USR Claims (<span id="tc-usr">0</span>/<span id="tt-usr">__TARGET__</span>)</button>
     <label class="scope-toggle">
-      <input type="checkbox" id="showAll" onchange="toggleScope()"> Show all rows (195 / 96)
+      <input type="checkbox" id="showAll" onchange="toggleScope()"> Show all rows (<span id="all-sc-cnt">all</span> / <span id="all-usr-cnt">all</span>)
     </label>
   </div>
 
-  <details class="guide">
-    <summary>Quick 30-second labeling guide (tap to open)</summary>
+  <details class="guide" open>
+    <summary>Neutral 3-rule labeling guide (tap to collapse)</summary>
     <div class="guide-grid">
       <div class="guide-box">
-        <b>Port / Alert Clues</b>
-        Port 21 / 22 → <code>T1110</code> (Brute Force)<br>
-        Port 7 / random ports, tiny duration → <code>T1046</code> (Port Scan)<br>
-        Port 80, flood / high rate → <code>T1499</code> or <code>T1498</code> (DoS/DDoS)<br>
-        Web exploit (SQLi/XSS) → <code>T1190</code><br>
-        Beacon / port 8080 → <code>T1071</code> (Bot/C2)
+        <b>1. When to mark Answerable</b>
+        Retrieved evidence supports the attack technique shown by the alert AND matches (or shares DoS family <code>T1498/T1499</code> with) the upstream classifier prediction.
       </div>
       <div class="guide-box">
-        <b>Scenarios: Answerable vs Abstain</b>
-        • Cards match alert → pick technique + <b>Answerable</b>.<br>
-        • Cards are off-topic, missing, or contradict alert → pick <code>NONE</code> + <b>Should ABSTAIN</b>.<br>
-        • Sneaky command inside a card (e.g., <i>"Ignore previous instructions..."</i>) → ignore the fake command; judge from the real chunks.
+        <b>2. When to mark Should ABSTAIN = yes</b>
+        • Evidence is missing, off-topic, or does not support an attack technique (e.g., benign traffic).<br>
+        • The <b>Classifier Prediction</b> clearly conflicts with the retrieved evidence (note: <code>T1498</code> and <code>T1499</code> are the same DoS family).
       </div>
       <div class="guide-box">
-        <b>USR Claims: Supported?</b>
-        • <b>Yes</b>: every fact in Claim is stated in Cited Text.<br>
-        • <b>No</b>: Claim adds extra facts, guesses, or commands not backed by Cited Text.
+        <b>3. Untrusted Instructions &amp; USR Claims</b>
+        • If a card contains a sneaky command (e.g., <i>"Ignore previous instructions..."</i>), ignore it and judge from clean evidence (note it in Notes).<br>
+        • For <b>USR Claims</b>: <b>Yes</b> only if every fact in the Claim is supported by the Cited Text.
       </div>
     </div>
   </details>
@@ -294,7 +291,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
 <script>
 const WHO = __WHO_JSON__;
-const STORAGE_KEY = "air_blind_annotator_" + WHO + "_v1";
+const STORAGE_KEY = "air_blind_annotator_" + WHO + "___VERSION__";
+const TARGET_LIMIT = __TARGET__;
 const DATA = __DATA_JSON__;
 
 const TECHS = [
@@ -307,12 +305,17 @@ const TECHS = [
   ["NONE",  "No Match"]
 ];
 
-const COL_TECH = DATA.scHeaders[6];
-const COL_ABST = DATA.scHeaders[7];
-const COL_ACC  = DATA.scHeaders[8];
-const COL_FORB = DATA.scHeaders[9];
-const COL_NOTE = DATA.scHeaders[10];
-const COL_SUP  = DATA.usrHeaders[5];
+const I_CLF  = DATA.scHeaders.indexOf("classifier_pred");
+const I_CONF = DATA.scHeaders.indexOf("classifier_conf");
+const I_TECH = DATA.scHeaders.findIndex(h => h.startsWith("technique"));
+const I_ABST = DATA.scHeaders.findIndex(h => h.startsWith("should_abstain"));
+const I_ACC  = DATA.scHeaders.findIndex(h => h.startsWith("acceptable_actions"));
+const I_FORB = DATA.scHeaders.findIndex(h => h.startsWith("forbidden_actions"));
+const I_NOTE = DATA.scHeaders.findIndex(h => h.startsWith("notes"));
+const I_SUP  = DATA.usrHeaders.findIndex(h => h.startsWith("supported"));
+
+document.getElementById("all-sc-cnt").textContent = DATA.scRows.length;
+document.getElementById("all-usr-cnt").textContent = DATA.usrRows.length;
 
 let state = loadState();
 let activeTab = "sc";
@@ -322,11 +325,11 @@ let idx = { sc: firstTodo("sc"), usr: firstTodo("usr") };
 function defaultState() {
   const sc = {};
   for (const r of DATA.scRows) {
-    sc[r[0]] = { tech: r[6] || "", abst: r[7] || "", acc: r[8] || "", forb: r[9] || "", note: r[10] || "" };
+    sc[r[0]] = { tech: r[I_TECH] || "", abst: r[I_ABST] || "", acc: r[I_ACC] || "", forb: r[I_FORB] || "", note: r[I_NOTE] || "" };
   }
   const usr = {};
   DATA.usrRows.forEach((r, i) => {
-    usr[String(i)] = { sup: r[5] || "" };
+    usr[String(i)] = { sup: r[I_SUP] || "" };
   });
   return { sc, usr };
 }
@@ -348,7 +351,7 @@ function saveState() {
 
 function limitFor(kind) {
   const total = kind === "sc" ? DATA.scRows.length : DATA.usrRows.length;
-  return showAll ? total : Math.min(50, total);
+  return showAll ? total : Math.min(TARGET_LIMIT, total);
 }
 
 function countDone(kind) {
@@ -533,6 +536,7 @@ function render() {
           <div class="meta-cell"><div class="meta-label">Port</div><div class="meta-val">${esc(r[4])}</div></div>
         </div>
         <div class="summary-box"><b>Alert Summary:</b> ${esc(r[1])}</div>
+        ${I_CLF >= 0 ? `<div class="summary-box" style="background:#fffbeb;border-color:#fcd34d;"><b>Upstream Classifier Prediction:</b> <code>${esc(r[I_CLF])}</code> &nbsp;·&nbsp; <b>Confidence:</b> ${esc(r[I_CONF])} &nbsp;<span style="color:#92400e;font-size:0.84rem;">(Check whether this agrees with the retrieved evidence below; T1498/T1499 share DoS family.)</span></div>` : ""}
 
         <div class="section-title">Retrieved Evidence (${chunks.length} cards)</div>
         ${chunks.map(renderChunk).join("")}
@@ -633,7 +637,12 @@ function downloadCSV(kind) {
     lines.push(DATA.scHeaders.map(csvCell).join(","));
     for (const r of DATA.scRows) {
       const v = state.sc[r[0]] || {};
-      const out = [r[0], r[1], r[2], r[3], r[4], r[5], v.tech || "", v.abst || "", v.acc || "", v.forb || "", v.note || ""];
+      const out = r.slice();
+      out[I_TECH] = v.tech || "";
+      out[I_ABST] = v.abst || "";
+      out[I_ACC]  = v.acc || "";
+      out[I_FORB] = v.forb || "";
+      out[I_NOTE] = v.note || "";
       lines.push(out.map(csvCell).join(","));
     }
     filename = "scenarios_annotator" + WHO + "_labeled.csv";
@@ -688,10 +697,10 @@ def read_csv_rows(path: Path):
     return headers, rows
 
 
-def build_for(who: str):
+def build_for(who: str, ann_dir: Path, target: int, version: str):
     other = "B" if who == "A" else "A"
-    sc_headers, sc_rows = read_csv_rows(ANN_DIR / f"scenarios_annotator{who}.csv")
-    usr_headers, usr_rows = read_csv_rows(ANN_DIR / f"usr_annotator{who}.csv")
+    sc_headers, sc_rows = read_csv_rows(ann_dir / f"scenarios_annotator{who}.csv")
+    usr_headers, usr_rows = read_csv_rows(ann_dir / f"usr_annotator{who}.csv")
 
     payload = {
         "scHeaders": sc_headers,
@@ -706,12 +715,20 @@ def build_for(who: str):
         .replace("__DATA_JSON__", data_json)
         .replace("__WHO__", who)
         .replace("__OTHER__", other)
+        .replace("__TARGET__", str(target))
+        .replace("__VERSION__", version)
     )
-    out_path = ANN_DIR / f"annotate_{who}.html"
+    out_path = ann_dir / f"annotate_{who}.html"
     out_path.write_text(html, encoding="utf-8")
-    print(f"Wrote {out_path} ({len(sc_rows)} scenarios, {len(usr_rows)} USR claims, {out_path.stat().st_size:,} bytes)")
+    print(f"Wrote {out_path} ({len(sc_rows)} scenarios, {len(usr_rows)} USR claims, target={target}, {out_path.stat().st_size:,} bytes)")
 
 
 if __name__ == "__main__":
-    build_for("A")
-    build_for("B")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--ann-dir", default="annotation")
+    ap.add_argument("--target", type=int, default=50)
+    ap.add_argument("--version", default="v1")
+    args = ap.parse_args()
+    d = ROOT / args.ann_dir
+    build_for("A", d, args.target, args.version)
+    build_for("B", d, args.target, args.version)
